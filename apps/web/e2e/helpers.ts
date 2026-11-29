@@ -53,15 +53,18 @@ export async function ensureProject(page: Page, name = 'proj_payflow', slug = 'p
 /** Calls the control plane as the signed-in browser user (Clerk session token + active org). Read-only use in tests. */
 export async function apiGet<T = unknown>(page: Page, path: string): Promise<T> {
   await page.waitForFunction(() => !!(window as unknown as { Clerk?: { session?: unknown } }).Clerk?.session && !!JSON.parse(localStorage.getItem('rm-ui') ?? '{}')?.state?.activeOrgId, null, { timeout: 30_000 })
-  return page.evaluate(async (p) => {
+  return page.evaluate(async ({ p, base }) => {
     const w = window as unknown as { Clerk: { session: { getToken: () => Promise<string> } } }
     const token = await w.Clerk.session.getToken()
     const org = JSON.parse(localStorage.getItem('rm-ui') ?? '{}')?.state?.activeOrgId
-    const r = await fetch(`http://localhost:8080/api/v1${p}`, { headers: { Authorization: `Bearer ${token}`, 'X-Organization-Id': org } })
+    const r = await fetch(`${base}/api/v1${p}`, { headers: { Authorization: `Bearer ${token}`, 'X-Organization-Id': org } })
     if (!r.ok) throw new Error(`${p} -> ${r.status}`)
     return r.json()
-  }, path) as Promise<T>
+  }, { p: path, base: API_BASE }) as Promise<T>
 }
+
+/** Control-plane origin for direct API reads: E2E_API_BASE_URL for a deployed run, else the local service. */
+export const API_BASE = (process.env.E2E_API_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '')
 
 /** Reads the segment split straight from Flagsmith, independent of ReleaseMind, to confirm the read-back. */
 export async function flagsmithSplit(projectId = 57058, segmentName = 'payment_v2_canary'): Promise<number | null> {

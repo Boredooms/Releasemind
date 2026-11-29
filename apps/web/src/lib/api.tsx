@@ -2,7 +2,9 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { useAuth } from '@clerk/react'
 import { useUi } from '@/stores/ui'
 
-const BASE = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '')
+// The localhost default applies to `vite dev` only; a production build without VITE_API_BASE_URL
+// calls its own origin, so a missing variable shows up as failing requests, not a hidden localhost call.
+const BASE = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:8080' : '')).replace(/\/$/, '')
 
 export class ApiError extends Error {
   constructor(

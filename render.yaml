@@ -1,0 +1,108 @@
+# ReleaseMind backend on Render. One Dockerfile, built per service; each service runs one binary.
+# The workspace is on Render's free plan, which offers web services only (no private services or
+# background workers), so every process is a web service that answers /health/ready. Only
+# control-plane and telemetry-engine take product traffic; the orchestrator and maintenance worker
+# expose health endpoints only. Secrets are `sync: false`: set them in the dashboard or with the CLI,
+# never in this file. The GitHub webhook receiver is the separate `releasemind-ingress` service
+# (repository Boredooms/releasemind-ingress, ADR-025), not defined here.
+
+previews:
+  generation: off
+
+services:
+  - type: web
+    name: releasemind-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: control-plane
+    healthCheckPath: /health/ready
+    autoDeploy: true
+    buildFilter:
+      ignoredPaths: ["apps/**", "docs/**", "video/**"]
+    envVars:
+      - fromGroup: releasemind-shared
+      - { key: OTEL_SERVICE_NAME, value: control-plane }
+      - { key: CLERK_ISSUER, sync: false }
+      - { key: CLERK_JWKS_URL, sync: false }
+      - { key: CLERK_SECRET_KEY, sync: false }
+      - { key: CLERK_ALLOWED_ORIGINS, sync: false }
+      - { key: APP_BASE_URL, sync: false }
+      - { key: FLAGSMITH_API_URL, value: https://api.flagsmith.com }
+      - { key: GITHUB_APP_ID, sync: false }
+      - { key: GITHUB_PRIVATE_KEY, sync: false }
+      - { key: NVIDIA_API_KEY, sync: false }
+      - { key: NVIDIA_API_URL, value: https://integrate.api.nvidia.com/v1 }
+      - { key: NVIDIA_MODEL, value: nvidia/nemotron-3.5-lightning-30b-a3b }
+      - { key: TELEMETRY_IDENTITY_SALT, sync: false }
+
+  - type: web
+    name: releasemind-orchestrator
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: release-orchestrator
+    healthCheckPath: /health/ready
+    autoDeploy: true
+    buildFilter:
+      ignoredPaths: ["apps/**", "docs/**", "video/**"]
+    envVars:
+      - fromGroup: releasemind-shared
+      - { key: OTEL_SERVICE_NAME, value: release-orchestrator }
+      - { key: FLAGSMITH_API_URL, value: https://api.flagsmith.com }
+      - { key: FLAGSMITH_ORGANIZATION_TOKEN, sync: false }
+      - { key: BETTERSTACK_HEARTBEAT_ORCHESTRATOR_URL, sync: false }
+
+  - type: web
+    name: releasemind-telemetry
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: telemetry-engine
+    healthCheckPath: /health/ready
+    autoDeploy: true
+    buildFilter:
+      ignoredPaths: ["apps/**", "docs/**", "video/**"]
+    envVars:
+      - fromGroup: releasemind-shared
+      - { key: OTEL_SERVICE_NAME, value: telemetry-engine }
+      - { key: TELEMETRY_IDENTITY_SALT, sync: false }
+
+  - type: web
+    name: releasemind-maintenance
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: maintenance-worker
+    healthCheckPath: /health/ready
+    autoDeploy: true
+    buildFilter:
+      ignoredPaths: ["apps/**", "docs/**", "video/**"]
+    envVars:
+      - fromGroup: releasemind-shared
+      - { key: OTEL_SERVICE_NAME, value: maintenance-worker }
+      - { key: APP_BASE_URL, sync: false }
+      - { key: RESEND_API_KEY, sync: false }
+      - { key: EMAIL_FROM, sync: false }
+      - { key: BETTERSTACK_HEARTBEAT_MAINTENANCE_URL, sync: false }
+
+envVarGroups:
+  - name: releasemind-shared
+    envVars:
+      - { key: APP_ENV, value: production }
+      - { key: RUST_LOG, value: info }
+      - { key: DATABASE_URL, sync: false }
+      - { key: REDIS_URL, sync: false }
+      - { key: INTERNAL_SERVICE_SECRET, sync: false }
+      - { key: ENCRYPTION_KEY, sync: false }
+      - { key: ENCRYPTION_KEY_VERSION, value: "1" }
+      - { key: OTEL_EXPORTER_OTLP_ENDPOINT, sync: false }
+      - { key: BETTERSTACK_SOURCE_TOKEN, sync: false }
