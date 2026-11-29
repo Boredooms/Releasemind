@@ -141,7 +141,16 @@ impl<P: FlagProvider + 'static> Orchestrator<P> {
 
     /// Claims a batch and handles it. Returns what happened so callers (and tests) can assert on it.
     pub async fn run_once(&self) -> Result<Tick, RepoError> {
-        let batch = outbox::claim(&self.pool, &self.worker, 20, LEASE_SECONDS).await?;
+        // Notification events belong to the maintenance worker's notifier.
+        let batch = persistence::notifications::claim_filtered(
+            &self.pool,
+            &self.worker,
+            20,
+            LEASE_SECONDS,
+            None,
+            Some(persistence::notifications::NOTIFICATION_EVENTS),
+        )
+        .await?;
         let mut tick = Tick {
             claimed: batch.len(),
             ..Tick::default()

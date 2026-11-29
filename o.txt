@@ -1,11 +1,13 @@
-   Compiling control-plane v0.1.0 (C:\releasemind\services\control-plane)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.87s
-     Running tests\org_settings.rs (C:\releasemind\target\debug\build\control-plane/a63b513e93101fdb\out\org_settings-a63b513e93101fdb.exe)
+   Compiling releasemind-integrations v0.1.0 (C:\releasemind\crates\integrations)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 24.51s
+     Running tests\resend.rs (target\debug\build\releasemind-integrations/e7a232dac3fec07b\out\resend-e7a232dac3fec07b.exe)
 
-running 3 tests
-test invalid_name_and_unknown_fields_are_rejected ... ok
-test another_tenant_cannot_read_or_change_an_organisation ... ok
-test owner_reads_and_toggles_self_approval_and_it_is_audited ... ok
+running 5 tests
+test live_send_and_track ... ignored, sends a real email through Resend to RESEND_LIVE_TO
+test masking_and_validation ... ok
+test send_posts_the_documented_shape_with_bearer_and_idempotency_key ... ok
+test last_event_reads_delivery_state ... ok
+test errors_are_classified_for_retry_or_not ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s
 

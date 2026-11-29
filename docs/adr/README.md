@@ -37,6 +37,8 @@ All architectural decisions.
 | [ADR-023](adr-023-nvidia-advisory-adapter.md) | NVIDIA advisory adapter | Aggregates only, labelled, metered | Accepted |
 | [ADR-024](adr-024-github-connection-flow.md) | GitHub connection flow | GitHub App, signed webhooks, enrichment into release changes | Accepted |
 | [ADR-025](adr-025-integration-ingress-placement.md) | Integration ingress placement | Separate deployable that only verifies and stores | Accepted |
+| [ADR-026](adr-026-stage-one-rollback-split.md) | Stage-1 rollback split | 0 % split with read-back instead of an unverified override toggle | Accepted |
+| [ADR-027](adr-027-approval-email-notifications.md) | Approval email notifications | Resend via the notifier, extra org recipients, delivery tracked | Accepted |
 
 ## Template
 

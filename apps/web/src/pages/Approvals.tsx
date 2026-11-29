@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Countdown } from '@/components/Countdown'
+import { Badge } from '@/components/ui/badge'
+import { useApprovalNotifications } from '@/lib/admin-queries'
+import { CardHeader, CardTitle } from '@/components/ui/card'
 import { toast } from 'sonner'
 import { Check, X } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
@@ -114,6 +117,33 @@ export function Approvals() {
   )
 }
 
+/** Email status per recipient: our send result, then Resend's latest delivery event. */
+export function NotificationStatus({ approvalId }: { approvalId: string }) {
+  const q = useApprovalNotifications(approvalId)
+  return (
+    <Card className="mt-4">
+      <CardHeader><CardTitle>Notifications</CardTitle></CardHeader>
+      <QueryBoundary query={q} rows={2} empty={<EmptyState title="No email sent yet">The notifier picks up new approval requests within a few seconds.</EmptyState>}>
+        {(items) => (
+          <Table>
+            <thead><tr><Th>Recipient</Th><Th>Send</Th><Th>Delivery</Th><Th>Attempts</Th><Th>When</Th></tr></thead>
+            <tbody>
+              {items.map((n) => (
+                <Tr key={n.id}>
+                  <Td className="font-mono text-small">{n.recipient_hint ?? 'hidden'}</Td>
+                  <Td><Badge tone={n.status === 'sent' ? 'success' : n.status === 'failed' ? 'danger' : 'neutral'}>{n.status}</Badge>{n.error && <p className="text-small text-danger">{n.error}</p>}</Td>
+                  <Td data-testid="delivery">{n.delivery_status ? <Badge tone={n.delivery_status === 'delivered' ? 'success' : ['bounced', 'complained', 'failed'].includes(n.delivery_status) ? 'danger' : 'warning'}>{n.delivery_status.replace(/_/g, ' ')}</Badge> : n.status === 'sent' ? <span className="text-text-faint">checking…</span> : '—'}</Td>
+                  <Td className="tabular">{n.attempts}</Td>
+                  <Td className="text-text-muted">{relativeTime(n.attempted_at)}</Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </QueryBoundary>
+    </Card>
+  )
+}
 export function ApprovalDetail() {
   const { approvalId = '' } = useParams()
   const q = useApprovals()
@@ -140,6 +170,7 @@ export function ApprovalDetail() {
                 </div>
               </CardBody>
             </Card>
+            <NotificationStatus approvalId={a.id} />
           </>
         )
       }}

@@ -98,7 +98,7 @@ A `failed` release is terminal until an operator manually corrects provider stat
 | Rollback at 1 % (first stage) | "previous percentage" = disable (no previous stage) — policy must handle |
 | Double rollback request | second is `NoOp` |
 
-Edge case: at stage 1 there is no previous percentage. The engine maps `previous_percentage` at stage 1 to `disable_feature` and records the substitution.
+Edge case: at stage 1 there is no previous percentage. The engine maps `previous_percentage` at stage 1 to `disable_feature` and records the substitution. As implemented, the substitution writes a 0 % split with read-back instead of disabling the override; see [ADR-026](../adr/adr-026-stage-one-rollback-split.md).
 
 ## Dependencies
 

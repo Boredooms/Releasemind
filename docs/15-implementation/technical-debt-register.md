@@ -24,6 +24,8 @@ Known shortcuts in the v1 design.
 | TD-10 | Frontend E2E uses auth stub when no Clerk test instance | real auth flow untested automatically | test instance cost/setup | Clerk test app provisioned |
 | TD-11 | Single region | regional outage = downtime | demo stage | SLA commitment |
 | TD-12 | No job queue in Redis (by design) | DB load for jobs | correctness > efficiency | job volume high |
+| TD-13 | Rollback executes on request; `rollback_requires_approval` (default true) is not yet enforced with a `rollback` approval | an operator with `release:rollback` can reduce exposure without a second person | reducing exposure is the safe direction; stage approvals are enforced | before the first production tenant, or any request to enforce two-person rollback |
+| TD-14 | `disable_feature` rollback mode not implemented; stage 1 uses a 0 % split (ADR-026) | override stays enabled for identities matched outside the split | the adapter verifies splits only | adapter gains verified override writes on v2 environments |
 
 ## Rules
 

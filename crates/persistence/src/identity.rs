@@ -162,7 +162,8 @@ pub async fn get_organization(
 ) -> RepoResult<serde_json::Value> {
     let mut tx = begin(pool, scope).await?;
     let r = crate::q("SELECT jsonb_build_object('id', id, 'name', name, 'slug', slug, 'plan', plan, \
-             'settings', jsonb_build_object('allow_self_approval', COALESCE((settings->>'allow_self_approval')::boolean, false)), \
+             'settings', jsonb_build_object('allow_self_approval', COALESCE((settings->>'allow_self_approval')::boolean, false), \
+               'approval_notification_emails', COALESCE(settings->'approval_notification_emails', '[]'::jsonb)), \
              'created_at', created_at) AS j FROM organizations WHERE id = $1 AND deleted_at IS NULL")
         .bind(scope.id())
         .fetch_optional(&mut *tx)
@@ -179,6 +180,7 @@ pub async fn update_organization(
     actor: &Actor,
     name: Option<&str>,
     allow_self_approval: Option<bool>,
+    notification_emails: Option<&[String]>,
 ) -> RepoResult<serde_json::Value> {
     if let Actor::User { role, .. } = actor {
         if !role.can(domain::Permission::OrgUpdate) {
@@ -192,19 +194,26 @@ pub async fn update_organization(
             ));
         }
     }
+    if notification_emails.is_some_and(|e| e.len() > crate::notifications::MAX_EXTRA_RECIPIENTS) {
+        return Err(RepoError::Validation(
+            "validation.failed: at most 5 notification recipients".into(),
+        ));
+    }
     let mut tx = begin(pool, scope).await?;
-    let before: serde_json::Value = crate::q("SELECT jsonb_build_object('name', name, 'allow_self_approval', COALESCE((settings->>'allow_self_approval')::boolean, false)) AS j FROM organizations WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+    let before: serde_json::Value = crate::q("SELECT jsonb_build_object('name', name, 'allow_self_approval', COALESCE((settings->>'allow_self_approval')::boolean, false), 'approval_notification_emails', jsonb_array_length(COALESCE(settings->'approval_notification_emails', '[]'::jsonb))) AS j FROM organizations WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
         .bind(scope.id())
         .fetch_optional(&mut *tx)
         .await?
         .ok_or(RepoError::NotFound)?
         .get("j");
     crate::q("UPDATE organizations SET name = COALESCE($2, name), \
-              settings = CASE WHEN $3::boolean IS NULL THEN settings ELSE settings || jsonb_build_object('allow_self_approval', $3::boolean) END \
+              settings = (CASE WHEN $3::boolean IS NULL THEN settings ELSE settings || jsonb_build_object('allow_self_approval', $3::boolean) END) \
+                         || (CASE WHEN $4::jsonb IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('approval_notification_emails', $4::jsonb) END) \
               WHERE id = $1")
         .bind(scope.id())
         .bind(name)
         .bind(allow_self_approval)
+        .bind(notification_emails.map(|e| serde_json::json!(e)))
         .execute(&mut *tx)
         .await?;
     write_audit(

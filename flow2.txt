@@ -1,0 +1,12 @@
+
+Running 1 test using 1 worker
+
+[1/1] e2e\release-flow.spec.ts:37:1 › release flow: create → analyse → start (1 %, read back) → pass → approve → 5 % (read back) → regression blocks → incident → rollback (read back)
+e2e\release-flow.spec.ts:37:1 › release flow: create → analyse → start (1 %, read back) → pass → approve → 5 % (read back) → regression blocks → incident → rollback (read back)
+release 01a227f8-4a92-765c-97f1-0243b5d3bd06
+
+stage 1 window 2026-11-29T15:47:29.450951+00:00
+
+  Slow test file: e2e\release-flow.spec.ts (13.0m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 passed (13.0m)

@@ -1,0 +1,19 @@
+
+Running 1 test using 1 worker
+
+[1/1] e2e\debug.spec.ts:3:1 › debug
+  1) e2e\debug.spec.ts:3:1 › debug ─────────────────────────────────────────────────────────────────
+
+    Error: page.evaluate: Error: /releases -> 404
+        at eval (eval at evaluate (:370:30), <anonymous>:12:22)
+        at async <anonymous>:381:23
+        at eval (eval at evaluate (:370:30), <anonymous>:12:22)
+        at async <anonymous>:381:23
+        at apiGet (C:\releasemind\apps\web\e2e\helpers.ts:56:15)
+        at C:\releasemind\apps\web\e2e\debug.spec.ts:5:13
+
+    Error Context: test-results\debug-debug\error-context.md
+
+
+  1 failed
+    e2e\debug.spec.ts:3:1 › debug ──────────────────────────────────────────────────────────────────

@@ -3,4 +3,5 @@
 pub mod flagsmith;
 pub mod github;
 pub mod nvidia;
+pub mod resend;
 pub mod secrets;

@@ -52,7 +52,7 @@ export function useRevokeApiKey(projectId: string) {
   })
 }
 
-export interface OrganizationDetail { id: string; name: string; slug: string; plan: string; settings: { allow_self_approval: boolean }; created_at: string }
+export interface OrganizationDetail { id: string; name: string; slug: string; plan: string; settings: { allow_self_approval: boolean; approval_notification_emails: string[] }; created_at: string }
 export function useOrganization(orgId: string | null) {
   const api = useApi()
   const ready = useOrgReady()
@@ -62,11 +62,26 @@ export function useUpdateOrganization(orgId: string) {
   const api = useApi()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (b: { name?: string; settings?: { allow_self_approval?: boolean } }) => api.patch<OrganizationDetail>(`/organizations/${orgId}`, b),
+    mutationFn: (b: { name?: string; settings?: { allow_self_approval?: boolean; approval_notification_emails?: string[] } }) => api.patch<OrganizationDetail>(`/organizations/${orgId}`, b),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['organization'] })
       qc.invalidateQueries({ queryKey: ['me'] })
       qc.invalidateQueries({ queryKey: ['audit'] })
     },
+  })
+}
+export interface NotificationAttempt {
+  id: string; template: string; recipient_hint: string | null; status: 'queued' | 'sent' | 'failed' | 'suppressed'
+  delivery_status: string | null; attempts: number; error: string | null; attempted_at: string; delivery_checked_at: string | null
+}
+export function useApprovalNotifications(approvalId: string) {
+  const api = useApi()
+  const org = useUi((s) => s.activeOrgId)
+  const ready = useOrgReady()
+  return useQuery({
+    queryKey: ['approval-notifications', org, approvalId],
+    queryFn: async () => (await api.get<{ items: NotificationAttempt[] }>(`/approvals/${approvalId}/notifications`)).items,
+    enabled: ready && !!approvalId,
+    refetchInterval: 10_000,
   })
 }

@@ -66,7 +66,7 @@ export function NewRelease() {
       toast.success('Release created as draft')
       nav(`/app/releases/${r.id}`)
     } catch (e) {
-      const msg = e instanceof ApiError ? (e.code === 'release.invalid_stages' ? 'The stage ladder is invalid.' : e.message) : 'Could not create the release'
+      const msg = e instanceof ApiError ? (e.code === 'release.invalid_stages' ? 'The stage ladder is invalid.' : e.code === 'resource.conflict' ? 'This project already has a release with that name, or a release that is still open. Choose another name or finish the open release first.' : e.message) : 'Could not create the release'
       toast.error(msg)
     }
   })

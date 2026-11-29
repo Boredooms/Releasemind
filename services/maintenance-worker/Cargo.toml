@@ -20,6 +20,7 @@ releasemind-persistence = { path = "../../crates/persistence" }
 releasemind-api = { path = "../../crates/api" }
 releasemind-application = { path = "../../crates/application" }
 releasemind-domain = { path = "../../crates/domain" }
+releasemind-integrations = { path = "../../crates/integrations" }
 tokio.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
@@ -29,4 +30,6 @@ reqwest.workspace = true
 sqlx.workspace = true
 
 [dev-dependencies]
+wiremock.workspace = true
+serde_json.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

@@ -458,10 +458,12 @@ Architecture decision records 001-020.
 | [`adr/adr-023-nvidia-advisory-adapter.md`](../adr/adr-023-nvidia-advisory-adapter.md) | ADR-023: NVIDIA API Catalog adapter for advisory insights |
 | [`adr/adr-024-github-connection-flow.md`](../adr/adr-024-github-connection-flow.md) | ADR-024: GitHub connection flow (GitHub App, signed webhooks, enrichment) |
 | [`adr/adr-025-integration-ingress-placement.md`](../adr/adr-025-integration-ingress-placement.md) | ADR-025: Integration ingress is a separate deployable |
+| [`adr/adr-026-stage-one-rollback-split.md`](../adr/adr-026-stage-one-rollback-split.md) | ADR-026: Stage-1 rollback writes a 0 % split instead of disabling the override |
+| [`adr/adr-027-approval-email-notifications.md`](../adr/adr-027-approval-email-notifications.md) | ADR-027: Approval emails through Resend, with organisation-level extra recipients |
 
 ## Totals
 
-319 Markdown documents are indexed above.
+321 Markdown documents are indexed above.
 
 ## Dependencies
 

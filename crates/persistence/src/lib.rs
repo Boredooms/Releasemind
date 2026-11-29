@@ -7,6 +7,7 @@ pub mod error;
 pub mod github;
 pub mod identity;
 pub mod integrations;
+pub mod notifications;
 pub mod outbox;
 pub mod projects;
 pub mod queries;

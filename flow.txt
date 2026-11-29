@@ -1,0 +1,25 @@
+
+Running 1 test using 1 worker
+
+[1/1] e2e\release-flow.spec.ts:37:1 › release flow: create → analyse → start (1 %, read back) → pass → approve → 5 % (read back) → regression blocks → incident → rollback (read back)
+  1) e2e\release-flow.spec.ts:37:1 › release flow: create → analyse → start (1 %, read back) → pass → approve → 5 % (read back) → regression blocks → incident → rollback (read back) 
+
+    TimeoutError: page.waitForURL: Timeout 30000ms exceeded.
+    =========================== logs ===========================
+    waiting for navigation until "load"
+    ============================================================
+
+      91 |   await page.getByLabel('Segment').fill('payment_v2_canary')
+      92 |   await click(page, 'Create draft release')
+    > 93 |   await page.waitForURL(/\/app\/releases\/[0-9a-f-]{36}$/, { timeout: 30_000 })
+         |              ^
+      94 |   const id = page.url().split('/').pop()!
+      95 |   console.log('release', id)
+      96 |
+        at C:\releasemind\apps\web\e2e\release-flow.spec.ts:93:14
+
+    Error Context: test-results\release-flow-release-flow--4a8d1-ident-→-rollback-read-back-\error-context.md
+
+
+  1 failed
+    e2e\release-flow.spec.ts:37:1 › release flow: create → analyse → start (1 %, read back) → pass → approve → 5 % (read back) → regression blocks → incident → rollback (read back) 

@@ -9,6 +9,8 @@ import { MATRIX, ROLES } from '@/lib/roles'
 import { useMe } from '@/lib/queries'
 import { QueryBoundary } from '@/components/QueryBoundary'
 import { useUi } from '@/stores/ui'
+import { useState } from 'react'
+import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
@@ -33,6 +35,7 @@ export function Settings() {
                   <div><dt className="label-micro">Your role</dt><dd className="mt-1"><Badge tone="strong">{o.role.replace('_', ' ')}</Badge></dd></div>
                 </dl>
                 <SelfApproval orgId={o.id} canEdit={o.permissions.includes('org:update')} />
+                <NotificationRecipients orgId={o.id} canEdit={o.permissions.includes('org:update')} />
               </CardBody>
             )
           }}
@@ -121,6 +124,46 @@ export function SelfApproval({ orgId, canEdit }: { orgId: string; canEdit: boole
               onClick={() => update.mutate({ settings: { allow_self_approval: !on } }, { onSuccess: () => toast.success(on ? 'Self-approval turned off' : 'Self-approval turned on'), onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not update') })}
             >
               {on ? 'Turn off' : 'Turn on'}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}/** Parses a comma/newline separated list into trimmed, lower-cased, de-duplicated addresses. */
+export function parseRecipients(raw: string): string[] {
+  return [...new Set(raw.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))]
+}
+export const plausibleEmail = (e: string) => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(e)
+
+/** Extra people emailed for every approval request, in addition to eligible approvers (ADR-027). */
+export function NotificationRecipients({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
+  const q = useOrganization(orgId)
+  const update = useUpdateOrganization(orgId)
+  const [draft, setDraft] = useState<string | null>(null)
+  const current = q.data?.settings.approval_notification_emails ?? []
+  const value = draft ?? current.join(', ')
+  const list = parseRecipients(value)
+  const invalid = list.filter((e) => !plausibleEmail(e))
+  const tooMany = list.length > 5
+  return (
+    <div className="mt-6 border-t border-border pt-5">
+      <p className="text-h3 text-text">Approval email recipients</p>
+      <p className="mt-1 max-w-2xl text-small text-text-muted">Eligible approvers are always emailed when a stage waits for approval. Add up to 5 more addresses here, for example an on-call inbox. Emails are sent through Resend; delivery is shown on each approval.</p>
+      {q.isPending ? <p className="mt-3 text-small text-text-faint">Loading…</p> : (
+        <div className="mt-3 flex flex-wrap items-start gap-2">
+          <div className="min-w-80 flex-1">
+            <label htmlFor="notify-emails" className="sr-only">Approval email recipients</label>
+            <Input id="notify-emails" placeholder="oncall@payflow.example" value={value} disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} />
+            {invalid.length > 0 && <p role="alert" className="mt-1 text-small text-danger">Not an email address: {invalid.join(', ')}</p>}
+            {tooMany && <p role="alert" className="mt-1 text-small text-danger">At most 5 addresses.</p>}
+          </div>
+          {canEdit && (
+            <Button
+              disabled={draft === null || invalid.length > 0 || tooMany || update.isPending}
+              onClick={() => update.mutate({ settings: { approval_notification_emails: list } }, { onSuccess: () => { setDraft(null); toast.success('Recipients saved') }, onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not save') })}
+            >
+              Save recipients
             </Button>
           )}
         </div>

@@ -139,6 +139,7 @@ pub fn router(state: Arc<AppState>, allowed_origins: &[String]) -> Router {
             post(|s, t, p, b| command(s, t, p, b, Command::Cancel, StatusCode::OK)),
         )
         .route("/approvals", get(list_approvals))
+        .route("/approvals/{id}/notifications", get(approval_notifications))
         .route(
             "/approvals/{id}/approve",
             post(|s, t, p, b| decide(s, t, p, b, true)),
@@ -221,6 +222,12 @@ async fn create_org(
     Ok((StatusCode::CREATED, Json(json!(m))))
 }
 
+async fn approval_notifications(State(s): S, t: Tenant, Path(id): Path<Uuid>) -> Res<Value> {
+    t.require(Permission::ReleaseRead)?;
+    Ok(Json(
+        json!({ "items": persistence::notifications::list_for_approval(&s.pool, t.scope, id).await? }),
+    ))
+}
 async fn get_org(State(s): S, t: Tenant, Path(id): Path<Uuid>) -> Res<Value> {
     // The path must name the tenant the request is bound to; anything else is invisible.
     if id != t.scope.id() {
@@ -232,6 +239,8 @@ async fn get_org(State(s): S, t: Tenant, Path(id): Path<Uuid>) -> Res<Value> {
 #[serde(deny_unknown_fields)]
 struct OrgSettingsPatch {
     allow_self_approval: Option<bool>,
+    /// Extra approval-email recipients (ADR-027), at most 5.
+    approval_notification_emails: Option<Vec<String>>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -249,7 +258,26 @@ async fn update_org(
         return Err(ApiError::not_found());
     }
     t.require(Permission::OrgUpdate)?;
-    let allow = b.settings.and_then(|x| x.allow_self_approval);
+    let (allow, emails) = match b.settings {
+        Some(x) => (x.allow_self_approval, x.approval_notification_emails),
+        None => (None, None),
+    };
+    let emails: Option<Vec<String>> = emails.map(|v| {
+        v.iter()
+            .map(|e| e.trim().to_ascii_lowercase())
+            .filter(|e| !e.is_empty())
+            .collect()
+    });
+    if emails
+        .iter()
+        .flatten()
+        .any(|e| !integrations::resend::is_plausible_email(e))
+    {
+        return Err(ApiError::validation(
+            "approval_notification_emails",
+            "each entry must be an email address",
+        ));
+    }
     Ok(Json(
         identity::update_organization(
             &s.pool,
@@ -257,6 +285,7 @@ async fn update_org(
             &t.actor,
             b.name.as_deref().map(str::trim),
             allow,
+            emails.as_deref(),
         )
         .await?,
     ))

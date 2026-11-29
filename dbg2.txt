@@ -1,0 +1,12 @@
+
+Running 1 test using 1 worker
+
+[1/1] e2e\debug.spec.ts:3:1 › debug
+e2e\debug.spec.ts:3:1 › debug
+[["01a227f2-7d0e-74a0-821c-edae08dd99b2","rolled_back",0]]
+
+POST 409 {"error":{"code":"resource.conflict","details":[],"message":"The request conflicts with current state.","request_id":"01a227f6-a5eb-73a6-b6b4-111723e44df4","retryable":false}}
+
+toasts []
+
+  1 passed (24.0s)

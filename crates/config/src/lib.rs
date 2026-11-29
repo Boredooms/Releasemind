@@ -302,6 +302,15 @@ impl TelemetryConfig {
 pub struct MaintenanceConfig {
     pub common: CommonConfig,
     pub heartbeat_url: Option<String>,
+    /// Approval emails. Absent means approval notifications are recorded as ailed with mail.not_configured.
+    pub email: Option<EmailSettings>,
+    /// Base URL of the web app, used for links in emails.
+    pub app_base_url: String,
+}
+#[derive(Debug, Clone)]
+pub struct EmailSettings {
+    pub resend_api_key: Secret,
+    pub from: String,
 }
 
 impl MaintenanceConfig {
@@ -310,6 +319,16 @@ impl MaintenanceConfig {
             common: CommonConfig::from_lookup(get, "maintenance-worker", "MAINTENANCE_BIND", 8084)?,
             heartbeat_url: get("BETTERSTACK_HEARTBEAT_MAINTENANCE_URL")
                 .filter(|v| !v.trim().is_empty()),
+            email: match (get("RESEND_API_KEY"), get("EMAIL_FROM")) {
+                (Some(k), Some(f)) if !k.trim().is_empty() && !f.trim().is_empty() => {
+                    Some(EmailSettings {
+                        resend_api_key: Secret::new(k),
+                        from: f,
+                    })
+                }
+                _ => None,
+            },
+            app_base_url: get("APP_BASE_URL").unwrap_or_else(|| "http://localhost:5173".into()),
         })
     }
 

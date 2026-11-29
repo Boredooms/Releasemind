@@ -50,3 +50,33 @@ export async function ensureProject(page: Page, name = 'proj_payflow', slug = 'p
   await page.getByRole('button', { name: 'Create project' }).click()
   await row.waitFor({ timeout: 20_000 })
 }
+/** Calls the control plane as the signed-in browser user (Clerk session token + active org). Read-only use in tests. */
+export async function apiGet<T = unknown>(page: Page, path: string): Promise<T> {
+  await page.waitForFunction(() => !!(window as unknown as { Clerk?: { session?: unknown } }).Clerk?.session && !!JSON.parse(localStorage.getItem('rm-ui') ?? '{}')?.state?.activeOrgId, null, { timeout: 30_000 })
+  return page.evaluate(async (p) => {
+    const w = window as unknown as { Clerk: { session: { getToken: () => Promise<string> } } }
+    const token = await w.Clerk.session.getToken()
+    const org = JSON.parse(localStorage.getItem('rm-ui') ?? '{}')?.state?.activeOrgId
+    const r = await fetch(`http://localhost:8080/api/v1${p}`, { headers: { Authorization: `Bearer ${token}`, 'X-Organization-Id': org } })
+    if (!r.ok) throw new Error(`${p} -> ${r.status}`)
+    return r.json()
+  }, path) as Promise<T>
+}
+
+/** Reads the segment split straight from Flagsmith, independent of ReleaseMind, to confirm the read-back. */
+export async function flagsmithSplit(projectId = 57058, segmentName = 'payment_v2_canary'): Promise<number | null> {
+  const { FLAGSMITH_ORGANIZATION_TOKEN } = rootEnv('FLAGSMITH_ORGANIZATION_TOKEN')
+  const h = { Authorization: `Api-Key ${FLAGSMITH_ORGANIZATION_TOKEN}`, Accept: 'application/json' }
+  const list = await (await fetch(`https://api.flagsmith.com/api/v1/projects/${projectId}/segments/?q=${segmentName}`, { headers: h })).json()
+  const seg = (list.results ?? []).find((s: { name: string }) => s.name === segmentName)
+  if (!seg) return null
+  const find = (rules: { conditions?: { operator: string; value: string }[]; rules?: unknown[] }[]): number | null => {
+    for (const r of rules ?? []) {
+      for (const c of r.conditions ?? []) if (c.operator === 'PERCENTAGE_SPLIT') return Number(c.value)
+      const inner = find((r.rules ?? []) as never)
+      if (inner != null) return inner
+    }
+    return null
+  }
+  return find(seg.rules)
+}
