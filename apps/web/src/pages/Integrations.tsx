@@ -14,8 +14,9 @@ import { Field } from '@/components/ui/label'
 import { Table, Td, Th, Tr } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
 import { humanize, maskTail, relativeTime } from '@/lib/format'
+import { GithubMark } from '@/pages/marketing/GithubMark'
 import {
-  useConnectFlagsmith, useDisconnect, useFlagsmithStatus, useGithubStatus, useInventory, useProvision, usePulls, useSetMapping, useSetRepository, useTestFlagsmith,
+  useConnectFlagsmith, useDisconnect, useFlagsmithStatus, useGithubStatus, useInventory, useProvision, usePulls, useRepositories, useSetMapping, useSetRepository, useTestFlagsmith,
   type GithubStatus, type IntegrationView,
 } from '@/lib/integration-queries'
 import { useIntegrations } from '@/lib/queries'
@@ -126,7 +127,7 @@ function ProvisionPanel({ projectId }: { projectId: string }) {
   )
 }
 
-function MappingPanel({ projectId, integration }: { projectId: string; integration: IntegrationView }) {
+export function MappingPanel({ projectId, integration }: { projectId: string; integration: IntegrationView }) {
   const [metric, setMetric] = useState('payment.failed')
   const save = useSetMapping(projectId)
   return (
@@ -209,16 +210,32 @@ export function FlagsmithIntegration() {
   )
 }
 
-function RepositoryForm({ projectId, current }: { projectId: string; current: string | null }) {
+/** Pick from the repositories the GitHub App can actually see; type one only when the app sees none. */
+export function RepositoryForm({ projectId, current, configured }: { projectId: string; current: string | null; configured: boolean }) {
   const [repo, setRepo] = useState(current ?? '')
   const save = useSetRepository(projectId)
+  const repos = useRepositories(configured)
   const valid = /^[\w.-]+\/[\w.-]+$/.test(repo.trim())
+  const list = repos.data?.items ?? []
   return (
     <form
       className="flex flex-wrap items-end gap-2"
       onSubmit={(e) => { e.preventDefault(); save.mutate(repo.trim() || null, { onSuccess: () => toast.success('Repository saved'), onError: (err) => toast.error(errText(err, 'Could not save')) }) }}
     >
-      <div className="min-w-72 flex-1"><Field label="Repository" htmlFor="gh-repo" hint="owner/name. Webhooks for this repository enrich this project's open release."><Input id="gh-repo" className="font-mono" placeholder="owner/name" value={repo} onChange={(e) => setRepo(e.target.value)} /></Field></div>
+      <div className="min-w-72 flex-1">
+        {list.length > 0 ? (
+          <Field label="Repository" htmlFor="gh-repo" hint={`${list.length} repositor${list.length === 1 ? 'y' : 'ies'} visible to ${repos.data?.app.name ?? 'the GitHub App'}. Webhooks for the chosen one enrich this project's open release.`}>
+            <select id="gh-repo" className="h-9 w-full rounded-lg border border-input bg-background px-3 font-mono text-body" value={repo} onChange={(e) => setRepo(e.target.value)}>
+              <option value="">Choose a repository</option>
+              {list.map((r) => <option key={r.full_name} value={r.full_name}>{r.full_name}{r.private ? ' (private)' : ''}</option>)}
+            </select>
+          </Field>
+        ) : (
+          <Field label="Repository" htmlFor="gh-repo" hint={configured && repos.isPending ? 'Loading repositories the app can see…' : 'owner/name. Install the app on a repository to pick it from a list.'}>
+            <Input id="gh-repo" className="font-mono" placeholder="owner/name" value={repo} onChange={(e) => setRepo(e.target.value)} />
+          </Field>
+        )}
+      </div>
       <Button type="submit" disabled={!valid || save.isPending || repo.trim() === current}>Save</Button>
     </form>
   )
@@ -257,9 +274,9 @@ export function GithubIntegration() {
             <CardHeader><CardTitle>Status</CardTitle></CardHeader>
             <CardBody className="space-y-5">
               <QueryBoundary query={status}>{(s) => <GithubPanel s={s} />}</QueryBoundary>
-              <RepositoryForm key={project.id + (status.data?.repository ?? '')} projectId={project.id} current={status.data?.repository ?? project.repository_full_name} />
+              <RepositoryForm key={project.id + (status.data?.repository ?? '')} projectId={project.id} current={status.data?.repository ?? project.repository_full_name} configured={!!status.data?.configured} />
               {status.data?.configured && status.data.repository && !status.data.installed && status.data.app?.slug && (
-                <Button asChild><a href={`https://github.com/apps/${status.data.app.slug}/installations/new`} target="_blank" rel="noreferrer">Install the app on GitHub <ExternalLink className="size-4" aria-hidden /></a></Button>
+                <Button asChild variant="primary"><a href={`https://github.com/apps/${status.data.app.slug}/installations/new`} target="_blank" rel="noreferrer"><GithubMark /> Install the GitHub App <ExternalLink className="size-4" aria-hidden /></a></Button>
               )}
             </CardBody>
           </Card>

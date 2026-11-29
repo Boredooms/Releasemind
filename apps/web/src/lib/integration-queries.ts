@@ -129,3 +129,26 @@ export function useEnrich() {
     onSuccess: () => inv('release-changes', 'audit'),
   })
 }
+
+export interface RepoItem { full_name: string; private: boolean; default_branch: string; html_url: string; pushed_at: string | null; installation_id: number; account: string }
+/** Repositories the GitHub App can see across its installations. */
+export function useRepositories(enabled: boolean) {
+  const api = useApi()
+  const org = useUi((s) => s.activeOrgId)
+  const ready = useOrgReady()
+  return useQuery({
+    queryKey: ['github-repositories', org],
+    queryFn: () => api.get<{ app: { slug: string; name: string; html_url: string }; items: RepoItem[] }>('/integrations/github/repositories'),
+    enabled: ready && enabled,
+    retry: false,
+  })
+}
+export interface Insight {
+  insight: string; ai_generated: true; advisory_only: true; model: string; generated_at: string; based_on_decisions: number
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number; latency_ms: number }
+}
+/** Advisory AI summary of a release (NVIDIA). Never authorises anything. */
+export function useInsight(releaseId: string) {
+  const api = useApi()
+  return useMutation({ mutationFn: () => api.post<Insight>(`/releases/${releaseId}/insights`, {}) })
+}

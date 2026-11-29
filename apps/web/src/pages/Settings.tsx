@@ -16,13 +16,19 @@ import Switch from '@/components/smoothui/switch'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
 import { useOrganization, useUpdateOrganization } from '@/lib/admin-queries'
+import { Link } from 'react-router-dom'
+import { ProjectSelect, useProjectChoice } from '@/components/ProjectPicker'
+import { EmptyState, ErrorState, LoadingState } from '@/components/states'
+import { useFlagsmithStatus, useGithubStatus } from '@/lib/integration-queries'
+import { GithubPanel, MappingPanel, RepositoryForm } from '@/pages/Integrations'
+import { GithubMark } from '@/pages/marketing/GithubMark'
 
 export function Settings() {
   const me = useMe()
   const org = useUi((s) => s.activeOrgId)
   return (
     <>
-      <PageHeader title="Organisation settings" eyebrow="Admin" />
+      <PageHeader title="Settings" eyebrow="Admin" description="Organisation rules, and how each project connects to Flagsmith and GitHub." />
       <Card>
         <QueryBoundary query={me}>
           {(d) => {
@@ -42,6 +48,7 @@ export function Settings() {
           }}
         </QueryBoundary>
       </Card>
+      <ProjectSettings />
     </>
   )
 }
@@ -167,5 +174,54 @@ export function NotificationRecipients({ orgId, canEdit }: { orgId: string; canE
         </div>
       )}
     </div>
+  )
+}
+/** Per-project connection settings in one place: identity, Flagsmith mapping, GitHub repository and app. */
+export function ProjectSettings() {
+  const { projects, project, choose } = useProjectChoice()
+  const me = useMe()
+  const org = useUi((s) => s.activeOrgId)
+  const role = me.data?.organizations.find((o) => o.id === org)?.role
+  const fs = useFlagsmithStatus(project?.id ?? null)
+  const gh = useGithubStatus(project?.id ?? null)
+  return (
+    <Card className="mt-5">
+      <CardHeader>
+        <CardTitle>Project</CardTitle>
+        {project && <ProjectSelect value={project.id} options={projects.data ?? []} onChange={choose} />}
+      </CardHeader>
+      {projects.isPending ? <LoadingState rows={3} /> : projects.isError ? <ErrorState error={projects.error} onRetry={() => projects.refetch()} /> : !project ? (
+        <EmptyState title="No projects yet" action={<Button asChild variant="primary"><Link to="/app/projects">Create a project</Link></Button>}>Settings below are per project.</EmptyState>
+      ) : (
+        <CardBody className="space-y-8">
+          <dl className="grid gap-5 sm:grid-cols-4">
+            <div><dt className="label-micro">Name</dt><dd className="mt-1">{project.name}</dd></div>
+            <div><dt className="label-micro">Slug</dt><dd className="mt-1 font-mono">{project.slug}</dd></div>
+            <div><dt className="label-micro">Environment</dt><dd className="mt-1">{project.default_environment}</dd></div>
+            <div><dt className="label-micro">Your role</dt><dd className="mt-1">{role ? <Badge tone="strong">{role.replace('_', ' ')}</Badge> : '—'}</dd></div>
+          </dl>
+          <section aria-labelledby="fs-map" className="border-t border-border pt-6">
+            <div className="mb-4 flex items-center justify-between"><h3 id="fs-map" className="text-h3">Flagsmith mapping</h3><Button asChild variant="ghost" size="sm"><Link to={`/app/integrations/flagsmith?project=${project.id}`}>Connection</Link></Button></div>
+            {fs.isPending ? <LoadingState rows={1} /> : fs.isError ? <ErrorState error={fs.error} onRetry={() => fs.refetch()} /> : fs.data.connected && fs.data.integration ? (
+              <MappingPanel projectId={project.id} integration={fs.data.integration} />
+            ) : (
+              <p className="text-body text-muted-foreground">Flagsmith isn’t connected for this project. <Link className="text-foreground underline underline-offset-4" to={`/app/integrations/flagsmith?project=${project.id}`}>Connect it</Link> to map the business failure event.</p>
+            )}
+          </section>
+          <section aria-labelledby="gh-conn" className="space-y-5 border-t border-border pt-6">
+            <div className="flex items-center justify-between"><h3 id="gh-conn" className="flex items-center gap-2 text-h3"><GithubMark /> GitHub</h3><Button asChild variant="ghost" size="sm"><Link to={`/app/integrations/github?project=${project.id}`}>Pull requests</Link></Button></div>
+            {gh.isPending ? <LoadingState rows={1} /> : gh.isError ? <ErrorState error={gh.error} onRetry={() => gh.refetch()} /> : (
+              <>
+                <GithubPanel s={gh.data} />
+                <RepositoryForm key={project.id + (gh.data.repository ?? '')} projectId={project.id} current={gh.data.repository ?? project.repository_full_name} configured={gh.data.configured} />
+                {gh.data.configured && gh.data.repository && !gh.data.installed && gh.data.app?.slug && (
+                  <Button asChild variant="primary"><a href={`https://github.com/apps/${gh.data.app.slug}/installations/new`} target="_blank" rel="noreferrer"><GithubMark /> Install the GitHub App</a></Button>
+                )}
+              </>
+            )}
+          </section>
+        </CardBody>
+      )}
+    </Card>
   )
 }
