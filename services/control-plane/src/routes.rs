@@ -53,6 +53,23 @@ pub fn router(state: Arc<AppState>, allowed_origins: &[String]) -> Router {
             "/releases/{id}/insights",
             post(crate::insights::release_insight),
         )
+        .route(
+            "/integrations/github/status",
+            get(crate::github_api::status),
+        )
+        .route("/integrations/github/pulls", get(crate::github_api::pulls))
+        .route(
+            "/integrations/github/enrich",
+            post(crate::github_api::enrich),
+        )
+        .route(
+            "/projects/{id}/repository",
+            axum::routing::put(crate::github_api::set_repository),
+        )
+        .route(
+            "/releases/{id}/changes",
+            get(crate::github_api::release_changes),
+        )
         .route("/ai/usage", get(crate::insights::usage_overview))
         .route(
             "/projects/{id}/api-keys",

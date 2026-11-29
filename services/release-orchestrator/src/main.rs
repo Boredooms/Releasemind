@@ -48,12 +48,13 @@ async fn main() -> Result<()> {
                 async move {
                     match tick {
                         Ok(t) => {
-                            if t.claimed > 0 {
+                            if t.claimed > 0 || t.webhooks > 0 {
                                 tracing::info!(
                                     claimed = t.claimed,
                                     completed = t.completed,
                                     retried = t.retried,
                                     dead_lettered = t.dead_lettered,
+                                    webhooks = t.webhooks,
                                     "outbox tick"
                                 );
                             }

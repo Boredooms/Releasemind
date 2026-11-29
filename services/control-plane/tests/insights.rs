@@ -34,6 +34,7 @@ async fn app(ai: Option<NvidiaClient>) -> axum::Router {
             verifier,
             clerk_secret: None,
             ai,
+            github: None,
             secrets: integrations::secrets::SecretBox::from_base64(
                 "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
                 1,

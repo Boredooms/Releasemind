@@ -3,6 +3,7 @@ mod api_keys;
 mod connections;
 mod error;
 mod extract;
+mod github_api;
 mod insights;
 mod routes;
 mod telemetry_api;

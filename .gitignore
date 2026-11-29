@@ -29,3 +29,5 @@ playwright-report/
 *.tsbuildinfo
 bs.out
 
+
+gate.ps1

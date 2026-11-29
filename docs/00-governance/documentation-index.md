@@ -456,10 +456,12 @@ Architecture decision records 001-020.
 | [`adr/adr-021-pass-streak-hysteresis.md`](../adr/adr-021-pass-streak-hysteresis.md) | ADR-021: Pass-streak hysteresis for automatic stage advance |
 | [`adr/adr-022-flagsmith-connection-flow.md`](../adr/adr-022-flagsmith-connection-flow.md) | ADR-022: Flagsmith connection flow (verify live, then seal, then record) |
 | [`adr/adr-023-nvidia-advisory-adapter.md`](../adr/adr-023-nvidia-advisory-adapter.md) | ADR-023: NVIDIA API Catalog adapter for advisory insights |
+| [`adr/adr-024-github-connection-flow.md`](../adr/adr-024-github-connection-flow.md) | ADR-024: GitHub connection flow (GitHub App, signed webhooks, enrichment) |
+| [`adr/adr-025-integration-ingress-placement.md`](../adr/adr-025-integration-ingress-placement.md) | ADR-025: Integration ingress is a separate deployable |
 
 ## Totals
 
-317 Markdown documents are indexed above.
+319 Markdown documents are indexed above.
 
 ## Dependencies
 

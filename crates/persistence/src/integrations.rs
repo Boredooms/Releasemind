@@ -405,3 +405,75 @@ pub async fn set_project_mapping(
     tx.commit().await?;
     Ok(after)
 }
+
+/// Records that the GitHub App covers a project's repository. No credential is stored: the app authenticates
+/// with its own key, and installation tokens are short-lived and kept in memory only.
+pub struct GithubInstallation<'a> {
+    pub account: &'a str,
+    pub installation_id: i64,
+    pub repository: &'a str,
+    pub selection: &'a str,
+}
+pub async fn record_github_installation(
+    pool: &PgPool,
+    scope: OrganizationScope,
+    actor: &Actor,
+    project_id: Uuid,
+    inst: GithubInstallation<'_>,
+) -> RepoResult<IntegrationView> {
+    let GithubInstallation {
+        account,
+        installation_id,
+        repository,
+        selection,
+    } = inst;
+    require(actor, Permission::IntegrationManage)?;
+    let created_by = match actor {
+        Actor::User { id, .. } => Some(*id),
+        Actor::System { .. } => None,
+    };
+    let meta = json!({ "repository": repository, "repository_selection": selection });
+    let mut tx = begin(pool, scope).await?;
+    let existing = crate::q("SELECT id FROM integrations WHERE provider = 'github' AND project_id = $1 AND deleted_at IS NULL FOR UPDATE").bind(project_id).fetch_optional(&mut *tx).await?;
+    let id: Uuid = match existing {
+        Some(r) => {
+            let id: Uuid = r.get("id");
+            crate::q("UPDATE integrations SET status = 'connected', external_account = $2, external_project_id = $3, metadata = $4, last_checked_at = now(), last_error_class = NULL WHERE id = $1")
+                .bind(id)
+                .bind(account)
+                .bind(installation_id.to_string())
+                .bind(&meta)
+                .execute(&mut *tx)
+                .await?;
+            id
+        }
+        None => {
+            let id = Uuid::now_v7();
+            crate::q("INSERT INTO integrations (id, organization_id, project_id, provider, status, external_account, external_project_id, metadata, last_checked_at, created_by) VALUES ($1,$2,$3,'github','connected',$4,$5,$6,now(),$7)")
+                .bind(id)
+                .bind(scope.id())
+                .bind(project_id)
+                .bind(account)
+                .bind(installation_id.to_string())
+                .bind(&meta)
+                .bind(created_by)
+                .execute(&mut *tx)
+                .await?;
+            write_audit(
+                &mut tx,
+                scope.id(),
+                AuditEntry { actor, action: "integration.connected", subject_type: "integration", subject_id: Some(id), release_id: None, before: None, after: Some(json!({ "provider": "github", "repository": repository, "installation_id": installation_id })), correlation_id: Uuid::now_v7() },
+            )
+            .await?;
+            id
+        }
+    };
+    let row = crate::q(&format!(
+        "SELECT {VIEW_COLS} FROM integrations WHERE id = $1"
+    ))
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(view(&row))
+}

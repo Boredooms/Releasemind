@@ -26,6 +26,8 @@ pub struct AppState {
     /// True only when APP_ENV is a local environment (enables the synthetic generator).
     pub local: bool,
     pub identity_salt: Option<String>,
+    /// None when GITHUB_APP_ID / GITHUB_PRIVATE_KEY are not configured.
+    pub github: Option<Arc<integrations::github::GithubApp>>,
 }
 
 impl AppState {
@@ -45,6 +47,16 @@ impl AppState {
                 .telemetry_identity_salt
                 .as_ref()
                 .map(|s| s.expose().to_string()),
+            github: cfg.github.as_ref().and_then(|g| {
+                integrations::github::GithubApp::new(integrations::github::GithubConfig {
+                    app_id: g.app_id.clone(),
+                    private_key_pem: g.private_key.expose().to_string(),
+                    api_url: "https://api.github.com".to_string(),
+                    timeout: std::time::Duration::from_secs(15),
+                })
+                .ok()
+                .map(Arc::new)
+            }),
             pool,
             verifier: ClerkVerifier::new(
                 cfg.clerk_issuer.clone(),

@@ -35,3 +35,4 @@ chrono.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync"] }
 releasemind-auth = { path = "../../crates/auth" }
 dotenvy.workspace = true
+base64.workspace = true

@@ -39,6 +39,7 @@ async fn app() -> App {
         verifier: ClerkVerifier::with_static_jwks(ISS.into(), vec![], JwkSet { keys: vec![jwk] }),
         clerk_secret: None,
         ai: None,
+        github: None,
         secrets: integrations::secrets::SecretBox::from_base64(ENC_KEY, 1).unwrap(),
         flagsmith_url: std::env::var("FLAGSMITH_API_URL")
             .unwrap_or_else(|_| "https://api.flagsmith.com".into()),

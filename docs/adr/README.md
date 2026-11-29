@@ -35,6 +35,8 @@ All architectural decisions.
 | [ADR-021](adr-021-pass-streak-hysteresis.md) | Pass-streak hysteresis | 2 consecutive passes before auto-advance; unknown resets | Accepted |
 | [ADR-022](adr-022-flagsmith-connection-flow.md) | Flagsmith connection flow | Verify live, seal, then record; no SQL setup | Accepted |
 | [ADR-023](adr-023-nvidia-advisory-adapter.md) | NVIDIA advisory adapter | Aggregates only, labelled, metered | Accepted |
+| [ADR-024](adr-024-github-connection-flow.md) | GitHub connection flow | GitHub App, signed webhooks, enrichment into release changes | Accepted |
+| [ADR-025](adr-025-integration-ingress-placement.md) | Integration ingress placement | Separate deployable that only verifies and stores | Accepted |
 
 ## Template
 

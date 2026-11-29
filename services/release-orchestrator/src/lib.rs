@@ -110,6 +110,8 @@ pub struct Tick {
     pub completed: usize,
     pub retried: usize,
     pub dead_lettered: usize,
+    /// GitHub webhook deliveries enriched into release changes this tick.
+    pub webhooks: usize,
 }
 
 impl<P: FlagProvider + 'static> Orchestrator<P> {
@@ -135,6 +137,20 @@ impl<P: FlagProvider + 'static> Orchestrator<P> {
             claimed: batch.len(),
             ..Tick::default()
         };
+        // Enrichment failures are recorded on the delivery itself and never block outbox handling.
+        match persistence::github::claim_deliveries(&self.pool, 10).await {
+            Ok(deliveries) => {
+                for d in deliveries {
+                    match persistence::github::process_delivery(&self.pool, &d).await {
+                        Ok(_) => tick.webhooks += 1,
+                        Err(e) => {
+                            tracing::warn!(delivery = %d.delivery_id, error = %e, "webhook enrichment failed")
+                        }
+                    }
+                }
+            }
+            Err(e) => tracing::warn!(error = %e, "webhook claim failed"),
+        }
         for ev in batch {
             match self.handle(&ev).await {
                 Ok(()) => {

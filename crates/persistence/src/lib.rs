@@ -4,6 +4,7 @@ pub mod ai;
 pub mod approvals;
 pub mod audit;
 pub mod error;
+pub mod github;
 pub mod identity;
 pub mod integrations;
 pub mod outbox;

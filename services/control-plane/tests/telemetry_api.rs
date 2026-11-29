@@ -52,6 +52,7 @@ async fn app(local: bool, with_redis: bool) -> App {
         verifier: ClerkVerifier::with_static_jwks(ISS.into(), vec![], JwkSet { keys: vec![jwk] }),
         clerk_secret: None,
         ai: None,
+        github: None,
         secrets: integrations::secrets::SecretBox::from_base64(
             "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
             1,

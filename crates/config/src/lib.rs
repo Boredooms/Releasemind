@@ -142,8 +142,16 @@ pub struct ControlPlaneConfig {
     /// AI insights are enabled only when NVIDIA_API_KEY is set. Absent means the endpoint reports it, never a stub.
     pub nvidia: Option<NvidiaSettings>,
     pub flagsmith_api_url: String,
+    /// GitHub App credentials. Absent means the GitHub screens report which variables are missing.
+    pub github: Option<GithubSettings>,
     /// Needed only by the local synthetic generator.
     pub telemetry_identity_salt: Option<Secret>,
+}
+
+#[derive(Debug, Clone)]
+pub struct GithubSettings {
+    pub app_id: String,
+    pub private_key: Secret,
 }
 
 #[derive(Debug, Clone)]
@@ -182,6 +190,15 @@ impl ControlPlaneConfig {
                 .filter(|v| !v.trim().is_empty())
                 .map(Secret::new),
             allowed_origins: allowed_origins(get, &app_base_url),
+            github: match (get("GITHUB_APP_ID"), get("GITHUB_PRIVATE_KEY")) {
+                (Some(id), Some(key)) if !id.trim().is_empty() && !key.trim().is_empty() => {
+                    Some(GithubSettings {
+                        app_id: id,
+                        private_key: Secret::new(key),
+                    })
+                }
+                _ => None,
+            },
             telemetry_identity_salt: get("TELEMETRY_IDENTITY_SALT")
                 .filter(|v| v.len() >= 16)
                 .map(Secret::new),
