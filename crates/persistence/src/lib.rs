@@ -1,0 +1,45 @@
+//! PostgreSQL access. M0 provides pooling and a liveness ping.
+
+pub mod approvals;
+pub mod audit;
+pub mod error;
+pub mod identity;
+pub mod projects;
+pub mod queries;
+pub mod releases;
+pub mod tenant;
+
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::PgPool;
+use std::str::FromStr;
+use std::time::Duration;
+
+/// Embedded migrations (migrations/ at the repository root).
+pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");
+
+#[derive(Debug, thiserror::Error)]
+pub enum DbError {
+    #[error("invalid database url")]
+    InvalidUrl,
+    #[error("database error: {0}")]
+    Sqlx(#[from] sqlx::Error),
+}
+
+/// Builds a lazily-connecting pool so the process can boot before the database
+/// is reachable; `/health/ready` reports the real state.
+pub fn connect_lazy(url: &str, max_connections: u32) -> Result<PgPool, DbError> {
+    let mut opts = PgConnectOptions::from_str(url).map_err(|_| DbError::InvalidUrl)?;
+    // Supabase's transaction pooler (port 6543) cannot reuse prepared statements.
+    if opts.get_port() == 6543 {
+        opts = opts.statement_cache_capacity(0);
+    }
+    Ok(PgPoolOptions::new()
+        .max_connections(max_connections)
+        .acquire_timeout(Duration::from_secs(3))
+        .connect_lazy_with(opts))
+}
+
+pub async fn ping(pool: &PgPool) -> Result<(), DbError> {
+    sqlx::query("SELECT 1").execute(pool).await?;
+    Ok(())
+}

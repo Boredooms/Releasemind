@@ -1,0 +1,31 @@
+[package]
+name = "releasemind-persistence"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "persistence"
+
+[dependencies]
+sqlx.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+anyhow.workspace = true
+releasemind-config = { path = "../config" }
+uuid.workspace = true
+chrono.workspace = true
+serde_json.workspace = true
+
+serde.workspace = true
+sha2.workspace = true
+releasemind-domain = { path = "../domain" }
+
+[[bin]]
+name = "migrate"
+path = "src/bin/migrate.rs"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

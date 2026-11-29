@@ -1,0 +1,18 @@
+[package]
+name = "releasemind-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "api"
+
+[dependencies]
+releasemind-persistence = { path = "../persistence" }
+axum.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+sqlx.workspace = true
+serde_json.workspace = true
+tracing.workspace = true

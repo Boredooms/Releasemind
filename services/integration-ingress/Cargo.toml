@@ -1,0 +1,15 @@
+[package]
+name = "integration-ingress"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+releasemind-config = { path = "../../crates/config" }
+releasemind-observability = { path = "../../crates/observability" }
+releasemind-persistence = { path = "../../crates/persistence" }
+releasemind-api = { path = "../../crates/api" }
+tokio.workspace = true
+tracing.workspace = true
+anyhow.workspace = true

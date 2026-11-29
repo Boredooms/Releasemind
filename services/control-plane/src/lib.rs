@@ -1,0 +1,8 @@
+//! Control-plane: the management API (Clerk-authenticated, tenant-scoped).
+mod error;
+mod extract;
+mod routes;
+
+pub use error::ApiError;
+pub use extract::{AppState, Tenant};
+pub use routes::router;
