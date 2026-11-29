@@ -42,6 +42,9 @@ async fn app() -> App {
         secrets: integrations::secrets::SecretBox::from_base64(ENC_KEY, 1).unwrap(),
         flagsmith_url: std::env::var("FLAGSMITH_API_URL")
             .unwrap_or_else(|_| "https://api.flagsmith.com".into()),
+        redis: None,
+        local: true,
+        identity_salt: Some("integration-test-salt-0123".into()),
         http: reqwest::Client::new(),
     });
     App {

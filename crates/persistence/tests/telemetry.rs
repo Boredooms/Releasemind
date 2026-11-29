@@ -928,3 +928,76 @@ async fn viewers_cannot_mint_api_keys() {
         Err(persistence::error::RepoError::Forbidden("apikey:manage"))
     ));
 }
+
+#[tokio::test]
+async fn keys_are_listed_without_secrets_revocation_is_immediate_and_scoped_to_the_tenant() {
+    let w = world(None).await;
+    let (meta, full) =
+        telemetry::create_api_key(&w.pool, w.scope, &w.owner, w.project_id, "ci-pipeline")
+            .await
+            .unwrap();
+    let key_id: Uuid = meta["id"].as_str().unwrap().parse().unwrap();
+    let listed = telemetry::list_api_keys(&w.pool, w.scope, &w.owner, w.project_id)
+        .await
+        .unwrap();
+    assert!(listed.len() >= 2, "world() already created one");
+    let text = serde_json::to_string(&listed).unwrap();
+    assert!(
+        !text.contains(&full) && !text.contains("key_hash"),
+        "no secret or hash in the list"
+    );
+    assert!(listed
+        .iter()
+        .any(|k| k["id"] == meta["id"] && k["revoked_at"].is_null()));
+
+    // works, then revoked: the very next lookup fails (every request re-reads the database)
+    assert!(telemetry::authenticate(&w.pool, &full)
+        .await
+        .unwrap()
+        .is_ok());
+    assert!(
+        telemetry::revoke_api_key(&w.pool, w.scope, &w.owner, w.project_id, key_id)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        telemetry::authenticate(&w.pool, &full)
+            .await
+            .unwrap()
+            .unwrap_err(),
+        KeyError::Revoked
+    );
+    assert!(
+        !telemetry::revoke_api_key(&w.pool, w.scope, &w.owner, w.project_id, key_id)
+            .await
+            .unwrap(),
+        "revoking twice is a no-op"
+    );
+    assert_eq!(count(&w.pool, "SELECT count(*) AS c FROM audit_logs WHERE subject_id = $1 AND action = 'apikey.revoked'", key_id).await, 1);
+
+    // another tenant sees 404, never a 403, and cannot list or revoke
+    let other = world(None).await;
+    assert!(matches!(
+        telemetry::revoke_api_key(&other.pool, other.scope, &other.owner, w.project_id, key_id)
+            .await,
+        Err(persistence::error::RepoError::NotFound)
+    ));
+    assert!(matches!(
+        telemetry::list_api_keys(&other.pool, other.scope, &other.owner, w.project_id).await,
+        Err(persistence::error::RepoError::NotFound)
+    ));
+    // a key id from another project of the same tenant does not match this project either
+    assert!(matches!(
+        telemetry::revoke_api_key(&w.pool, w.scope, &w.owner, Uuid::now_v7(), key_id).await,
+        Err(persistence::error::RepoError::NotFound)
+    ));
+    // viewers cannot list or revoke
+    let viewer = Actor::User {
+        id: Uuid::now_v7(),
+        role: Role::Viewer,
+    };
+    assert!(matches!(
+        telemetry::list_api_keys(&w.pool, w.scope, &viewer, w.project_id).await,
+        Err(persistence::error::RepoError::Forbidden("apikey:manage"))
+    ));
+}

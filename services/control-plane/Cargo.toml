@@ -20,6 +20,7 @@ releasemind-persistence = { path = "../../crates/persistence" }
 releasemind-api = { path = "../../crates/api" }
 releasemind-auth = { path = "../../crates/auth" }
 releasemind-domain = { path = "../../crates/domain" }
+releasemind-application = { path = "../../crates/application" }
 releasemind-integrations = { path = "../../crates/integrations" }
 tokio.workspace = true
 tracing.workspace = true

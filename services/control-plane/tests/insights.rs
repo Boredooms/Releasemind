@@ -40,6 +40,9 @@ async fn app(ai: Option<NvidiaClient>) -> axum::Router {
             )
             .unwrap(),
             flagsmith_url: "https://api.flagsmith.com".into(),
+            redis: None,
+            local: true,
+            identity_salt: Some("integration-test-salt-0123".into()),
             http: reqwest::Client::new(),
         }),
         &["http://localhost:5173".to_string()],

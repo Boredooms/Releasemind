@@ -638,8 +638,8 @@ pub async fn close_window(
     let decision_id = Uuid::now_v7();
     crate::q(
         "INSERT INTO release_decisions (id, organization_id, release_id, stage_id, window_start, window_end, result, checks, sample_count, \
-         sufficient, policy_snapshot_hash, telemetry_source, evaluator_version, inputs_hash) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT DO NOTHING",
+         sufficient, policy_snapshot_hash, telemetry_source, evaluator_version, inputs_hash, reason) \
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT DO NOTHING",
     )
     .bind(decision_id)
     .bind(scope.id())
@@ -655,6 +655,7 @@ pub async fn close_window(
     .bind(metrics.source.as_str())
     .bind(decision.evaluator_version)
     .bind(&decision.inputs_hash)
+    .bind(decision.reason)
     .execute(&mut *tx)
     .await?;
 
@@ -826,4 +827,86 @@ async fn pass_streak(
         .iter()
         .take_while(|r| r.get::<String, _>("result") == "pass")
         .count())
+}
+
+/// Keys for a project (never the secret or its hash). Revoked keys stay listed for audit.
+pub async fn list_api_keys(
+    pool: &PgPool,
+    scope: OrganizationScope,
+    actor: &Actor,
+    project_id: Uuid,
+) -> RepoResult<Vec<Value>> {
+    if let Actor::User { role, .. } = actor {
+        if !role.can(domain::Permission::ApikeyManage) {
+            return Err(RepoError::Forbidden("apikey:manage"));
+        }
+    }
+    let mut tx = begin(pool, scope).await?;
+    crate::q("SELECT 1 FROM projects WHERE id = $1 AND deleted_at IS NULL")
+        .bind(project_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(RepoError::NotFound)?;
+    let rows = crate::q(
+        "SELECT to_jsonb(k) AS j FROM (SELECT id, project_id, name, prefix, scopes, created_at, last_used_at, revoked_at FROM api_keys WHERE project_id = $1 ORDER BY created_at DESC) k",
+    )
+    .bind(project_id)
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(rows.into_iter().map(|r| r.get("j")).collect())
+}
+
+/// Revokes a key. Takes effect on the very next ingest request because every request re-checks the database.
+pub async fn revoke_api_key(
+    pool: &PgPool,
+    scope: OrganizationScope,
+    actor: &Actor,
+    project_id: Uuid,
+    key_id: Uuid,
+) -> RepoResult<bool> {
+    let revoked_by = match actor {
+        Actor::User { id, role } => {
+            if !role.can(domain::Permission::ApikeyManage) {
+                return Err(RepoError::Forbidden("apikey:manage"));
+            }
+            Some(*id)
+        }
+        Actor::System { .. } => None,
+    };
+    let mut tx = begin(pool, scope).await?;
+    let row = crate::q(
+        "SELECT prefix, revoked_at FROM api_keys WHERE id = $1 AND project_id = $2 FOR UPDATE",
+    )
+    .bind(key_id)
+    .bind(project_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(RepoError::NotFound)?;
+    if row.get::<Option<DateTime<Utc>>, _>("revoked_at").is_some() {
+        tx.commit().await?;
+        return Ok(false);
+    }
+    crate::q("UPDATE api_keys SET revoked_at = now(), revoked_by = $2 WHERE id = $1")
+        .bind(key_id)
+        .bind(revoked_by)
+        .execute(&mut *tx)
+        .await?;
+    write_audit(
+        &mut tx,
+        scope.id(),
+        AuditEntry {
+            actor,
+            action: "apikey.revoked",
+            subject_type: "apikey",
+            subject_id: Some(key_id),
+            release_id: None,
+            before: Some(json!({ "prefix": row.get::<String, _>("prefix") })),
+            after: Some(json!({ "revoked": true })),
+            correlation_id: Uuid::now_v7(),
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(true)
 }

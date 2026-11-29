@@ -376,6 +376,7 @@ dependencies = [
  "http-body-util",
  "jsonwebtoken",
  "releasemind-api",
+ "releasemind-application",
  "releasemind-auth",
  "releasemind-config",
  "releasemind-domain",
@@ -2623,6 +2624,7 @@ name = "telemetry-engine"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "axum",
  "chrono",
  "http-body-util",

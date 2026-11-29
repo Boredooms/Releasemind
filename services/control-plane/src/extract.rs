@@ -21,6 +21,11 @@ pub struct AppState {
     /// Seals provider credentials before they are stored.
     pub secrets: integrations::secrets::SecretBox,
     pub flagsmith_url: String,
+    /// Redis for health and coordination; None only in unit-style tests.
+    pub redis: Option<application::coordination::Coordination>,
+    /// True only when APP_ENV is a local environment (enables the synthetic generator).
+    pub local: bool,
+    pub identity_salt: Option<String>,
 }
 
 impl AppState {
@@ -34,6 +39,12 @@ impl AppState {
                 i16::try_from(cfg.encryption_key_version).unwrap_or(1),
             )?,
             flagsmith_url: cfg.flagsmith_api_url.clone(),
+            redis: None,
+            local: cfg.common.app_env == rm_config::AppEnv::Development,
+            identity_salt: cfg
+                .telemetry_identity_salt
+                .as_ref()
+                .map(|s| s.expose().to_string()),
             pool,
             verifier: ClerkVerifier::new(
                 cfg.clerk_issuer.clone(),

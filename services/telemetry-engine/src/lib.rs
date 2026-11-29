@@ -4,7 +4,7 @@
 //! body parse and validation -> idempotent write. A request without a valid key never reaches the database
 //! beyond the key lookup, and never reveals whether a prefix exists.
 
-use application::coordination::Coordination;
+use application::coordination::{Coordination, CoordinationError, RateDecision};
 use axum::extract::State;
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -20,9 +20,32 @@ use std::time::Duration;
 use tower_http::limit::RequestBodyLimitLayer;
 use uuid::Uuid;
 
+/// Per-key rate limiting. Redis in every real deployment; the trait exists so the fail-closed path is testable.
+#[async_trait::async_trait]
+pub trait RateLimiter: Send + Sync {
+    async fn check(
+        &self,
+        key: &str,
+        limit: u32,
+        window_secs: u64,
+    ) -> Result<RateDecision, CoordinationError>;
+}
+
+#[async_trait::async_trait]
+impl RateLimiter for Coordination {
+    async fn check(
+        &self,
+        key: &str,
+        limit: u32,
+        window_secs: u64,
+    ) -> Result<RateDecision, CoordinationError> {
+        self.rate_limit(key, limit, window_secs).await
+    }
+}
+
 pub struct AppState {
     pub pool: PgPool,
-    pub coordination: Coordination,
+    pub limiter: Arc<dyn RateLimiter>,
     pub identity_salt: String,
     pub rate_limit_per_min: u32,
     pub max_batch_events: usize,
@@ -84,8 +107,8 @@ async fn authorize(state: &AppState, headers: &HeaderMap) -> Result<ApiKeyAuth, 
     let token = h.strip_prefix("Bearer ").unwrap_or("").trim();
     match telemetry::authenticate(&state.pool, token).await {
         Ok(Ok(auth)) => match state
-            .coordination
-            .rate_limit(&auth.key_id.to_string(), state.rate_limit_per_min, 60)
+            .limiter
+            .check(&auth.key_id.to_string(), state.rate_limit_per_min, 60)
             .await
         {
             Ok(d) if !d.allowed => {

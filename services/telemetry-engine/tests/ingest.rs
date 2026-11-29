@@ -76,7 +76,7 @@ async fn ctx(limit: u32) -> Ctx {
         .unwrap();
     let state = Arc::new(AppState {
         pool: pool.clone(),
-        coordination: coordination.clone(),
+        limiter: Arc::new(coordination.clone()),
         identity_salt: "integration-test-salt".into(),
         rate_limit_per_min: limit,
         max_batch_events: 500,
@@ -395,5 +395,59 @@ async fn only_one_closer_runs_at_a_time() {
             .unwrap(),
         0,
         "a replica that does not hold the lock does nothing"
+    );
+}
+
+/// A limiter that always errors, standing in for an unreachable Redis (test-only).
+struct Down;
+
+#[async_trait::async_trait]
+impl telemetry_engine::RateLimiter for Down {
+    async fn check(
+        &self,
+        _key: &str,
+        _limit: u32,
+        _window: u64,
+    ) -> Result<application::coordination::RateDecision, application::coordination::CoordinationError>
+    {
+        Err(application::coordination::CoordinationError::Unavailable)
+    }
+}
+
+#[tokio::test]
+async fn ingest_fails_closed_with_503_when_the_rate_limiter_is_unavailable() {
+    let c = ctx(600).await;
+    let state = Arc::new(AppState {
+        pool: c.pool.clone(),
+        limiter: Arc::new(Down),
+        identity_salt: "integration-test-salt".into(),
+        rate_limit_per_min: 600,
+        max_batch_events: 500,
+    });
+    let app = router(state);
+    let e = ev();
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/telemetry/events")
+        .header("content-type", "application/json")
+        .header("authorization", format!("Bearer {}", c.key))
+        .body(Body::from(e.to_string()))
+        .unwrap();
+    let resp = app.oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let body: Value =
+        serde_json::from_slice(&resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert_eq!(body["error"]["code"], "rate_limiter.unavailable");
+    assert_eq!(body["error"]["retryable"], true);
+    let stored: i64 =
+        sqlx::query("SELECT count(*) AS c FROM telemetry_events WHERE event_id = $1::uuid")
+            .bind(e["event_id"].as_str().unwrap())
+            .fetch_one(&c.pool)
+            .await
+            .unwrap()
+            .get("c");
+    assert_eq!(
+        stored, 0,
+        "nothing is accepted while the limit cannot be enforced"
     );
 }

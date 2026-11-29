@@ -31,7 +31,7 @@ async fn main() -> Result<()> {
 
     let state = Arc::new(AppState {
         pool,
-        coordination,
+        limiter: Arc::new(coordination),
         identity_salt: cfg.identity_salt.expose().to_string(),
         rate_limit_per_min: cfg.ingest_rate_limit_per_min,
         max_batch_events: cfg.max_batch_events,

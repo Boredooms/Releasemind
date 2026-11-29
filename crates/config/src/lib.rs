@@ -142,6 +142,8 @@ pub struct ControlPlaneConfig {
     /// AI insights are enabled only when NVIDIA_API_KEY is set. Absent means the endpoint reports it, never a stub.
     pub nvidia: Option<NvidiaSettings>,
     pub flagsmith_api_url: String,
+    /// Needed only by the local synthetic generator.
+    pub telemetry_identity_salt: Option<Secret>,
 }
 
 #[derive(Debug, Clone)]
@@ -180,6 +182,9 @@ impl ControlPlaneConfig {
                 .filter(|v| !v.trim().is_empty())
                 .map(Secret::new),
             allowed_origins: allowed_origins(get, &app_base_url),
+            telemetry_identity_salt: get("TELEMETRY_IDENTITY_SALT")
+                .filter(|v| v.len() >= 16)
+                .map(Secret::new),
             flagsmith_api_url: get("FLAGSMITH_API_URL")
                 .unwrap_or_else(|| "https://api.flagsmith.com".into()),
             nvidia: get("NVIDIA_API_KEY")

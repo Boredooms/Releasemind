@@ -55,6 +55,14 @@ pub fn router(state: Arc<AppState>, allowed_origins: &[String]) -> Router {
         )
         .route("/ai/usage", get(crate::insights::usage_overview))
         .route(
+            "/projects/{id}/api-keys",
+            get(crate::api_keys::list).post(crate::api_keys::create),
+        )
+        .route(
+            "/projects/{id}/api-keys/{key_id}",
+            axum::routing::delete(crate::api_keys::revoke),
+        )
+        .route(
             "/integrations/flagsmith",
             get(crate::connections::flagsmith_status).post(crate::connections::connect_flagsmith),
         )
@@ -125,7 +133,19 @@ pub fn router(state: Arc<AppState>, allowed_origins: &[String]) -> Router {
         .route("/audit-logs", get(list_audit))
         .route("/integrations", get(list_integrations))
         .route("/dashboard", get(dashboard))
-        .route("/system-status", get(system_status));
+        .route("/system-status", get(crate::telemetry_api::system_status))
+        .route(
+            "/releases/{id}/telemetry",
+            get(crate::telemetry_api::release_telemetry),
+        )
+        .route(
+            "/releases/{id}/health",
+            get(crate::telemetry_api::release_health),
+        )
+        .route(
+            "/projects/{id}/synthetic-telemetry",
+            post(crate::telemetry_api::synthetic),
+        );
 
     Router::new()
         .merge(api::health_router(state.pool.clone()))
@@ -413,11 +433,4 @@ async fn list_integrations(State(s): S, t: Tenant) -> Res<Value> {
 async fn dashboard(State(s): S, t: Tenant) -> Res<Value> {
     t.require(Permission::ReleaseRead)?;
     Ok(Json(queries::dashboard(&s.pool, t.scope).await?))
-}
-
-async fn system_status(State(s): S, _a: Authed) -> Res<Value> {
-    let db = persistence::ping(&s.pool).await.is_ok();
-    Ok(Json(
-        json!({ "database": if db { "ok" } else { "unreachable" } }),
-    ))
 }
