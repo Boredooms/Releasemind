@@ -81,6 +81,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - run: bunx playwright test
+      # Public pages only: the live suite needs the Clerk test user and provider credentials, which CI does not hold.
+      - run: bunx playwright test --project=public
         env:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}

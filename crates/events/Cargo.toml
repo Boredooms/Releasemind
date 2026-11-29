@@ -1,4 +1,5 @@
 [package]
+publish = false
 name = "releasemind-events"
 version.workspace = true
 edition.workspace = true

@@ -1,4 +1,5 @@
 [package]
+publish = false
 name = "releasemind-policy-engine"
 version.workspace = true
 edition.workspace = true
