@@ -8,6 +8,7 @@
 //! * Every request sends `Accept: application/vnd.github+json` and `X-GitHub-Api-Version: 2022-11-28`.
 //!
 //! The repository (`owner/name`) always comes from configuration: a project's `repository_full_name`.
+use base64::Engine;
 
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
 use reqwest::{header, Method, StatusCode};
@@ -490,5 +491,172 @@ mod tests {
         );
         assert_eq!(ci_status_from(&[ok.clone(), bad], &[]), "failure");
         assert_eq!(ci_status_from(&[ok, running], &[]), "pending");
+    }
+}
+
+/// A repository-relative file path that is safe to splice into a contents URL.
+pub fn is_safe_repo_path(p: &str) -> bool {
+    !p.is_empty()
+        && p.len() <= 300
+        && !p.starts_with('/')
+        && !p.split('/').any(|s| s.is_empty() || s == "." || s == "..")
+        && p.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'/'))
+}
+
+/// The repository a write targets.
+#[derive(Debug, Clone, Copy)]
+pub struct Repo<'a> {
+    pub owner: &'a str,
+    pub name: &'a str,
+}
+
+/// A file read from a repository, decoded.
+#[derive(Debug, Clone)]
+pub struct RepoFile {
+    pub path: String,
+    pub sha: String,
+    pub content: String,
+}
+
+impl GithubApp {
+    /// `GET /repos/{o}/{r}` → default branch name.
+    pub async fn default_branch(
+        &self,
+        t: &InstallationToken,
+        owner: &str,
+        repo: &str,
+    ) -> Result<String, GithubError> {
+        let v = self.get(t, &format!("/repos/{owner}/{repo}")).await?;
+        v["default_branch"]
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| GithubError::InvalidResponse("no default_branch".into()))
+    }
+    /// Text-sized blobs on a branch (`GET /repos/{o}/{r}/git/trees/{branch}?recursive=1`).
+    pub async fn tree(
+        &self,
+        t: &InstallationToken,
+        owner: &str,
+        repo: &str,
+        branch: &str,
+    ) -> Result<Vec<(String, u64)>, GithubError> {
+        let v = self
+            .get(
+                t,
+                &format!("/repos/{owner}/{repo}/git/trees/{branch}?recursive=1"),
+            )
+            .await?;
+        Ok(v["tree"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|e| e["type"] == "blob")
+            .filter_map(|e| {
+                Some((
+                    e["path"].as_str()?.to_string(),
+                    e["size"].as_u64().unwrap_or(0),
+                ))
+            })
+            .collect())
+    }
+    /// `GET /repos/{o}/{r}/contents/{path}?ref=` decoded from base64. Non-UTF-8 files are refused.
+    pub async fn file(
+        &self,
+        t: &InstallationToken,
+        owner: &str,
+        repo: &str,
+        path: &str,
+        branch: &str,
+    ) -> Result<RepoFile, GithubError> {
+        if !is_safe_repo_path(path) {
+            return Err(GithubError::InvalidResponse("unsafe path".into()));
+        }
+        let v = self
+            .get(
+                t,
+                &format!("/repos/{owner}/{repo}/contents/{path}?ref={branch}"),
+            )
+            .await?;
+        let raw: String = v["content"]
+            .as_str()
+            .unwrap_or_default()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(raw)
+            .map_err(|_| GithubError::InvalidResponse("content is not base64".into()))?;
+        let content = String::from_utf8(bytes)
+            .map_err(|_| GithubError::InvalidResponse("not a text file".into()))?;
+        Ok(RepoFile {
+            path: path.to_string(),
+            sha: v["sha"].as_str().unwrap_or_default().to_string(),
+            content,
+        })
+    }
+    /// Creates `refs/heads/{branch}` at the tip of `base`.
+    pub async fn create_branch(
+        &self,
+        t: &InstallationToken,
+        owner: &str,
+        repo: &str,
+        base: &str,
+        branch: &str,
+    ) -> Result<(), GithubError> {
+        let r = self
+            .get(t, &format!("/repos/{owner}/{repo}/git/ref/heads/{base}"))
+            .await?;
+        let sha = r["object"]["sha"]
+            .as_str()
+            .ok_or_else(|| GithubError::InvalidResponse("no base sha".into()))?
+            .to_string();
+        self.call(
+            Method::POST,
+            &format!("/repos/{owner}/{repo}/git/refs"),
+            t.expose(),
+            Some(&serde_json::json!({ "ref": format!("refs/heads/{branch}"), "sha": sha })),
+        )
+        .await?;
+        Ok(())
+    }
+    /// Commits one file on `branch` (`PUT /repos/{o}/{r}/contents/{path}`); `sha` is the blob being replaced.
+    pub async fn commit_file(
+        &self,
+        t: &InstallationToken,
+        r: Repo<'_>,
+        f: &RepoFile,
+        content: &str,
+        branch: &str,
+        message: &str,
+    ) -> Result<String, GithubError> {
+        if !is_safe_repo_path(&f.path) {
+            return Err(GithubError::InvalidResponse("unsafe path".into()));
+        }
+        let (owner, repo) = (r.owner, r.name);
+        let body = serde_json::json!({ "message": message, "content": base64::engine::general_purpose::STANDARD.encode(content), "branch": branch, "sha": f.sha });
+        let (_, v) = self
+            .call(
+                Method::PUT,
+                &format!("/repos/{owner}/{repo}/contents/{}", f.path),
+                t.expose(),
+                Some(&body),
+            )
+            .await?;
+        Ok(v["commit"]["sha"].as_str().unwrap_or_default().to_string())
+    }
+    /// Opens a pull request (`POST /repos/{o}/{r}/pulls`).
+    pub async fn open_pull(
+        &self,
+        t: &InstallationToken,
+        r: Repo<'_>,
+        title: &str,
+        head: &str,
+        base: &str,
+        body: &str,
+    ) -> Result<Value, GithubError> {
+        let (owner, repo) = (r.owner, r.name);
+        let (_, v) = self.call(Method::POST, &format!("/repos/{owner}/{repo}/pulls"), t.expose(), Some(&serde_json::json!({ "title": title, "head": head, "base": base, "body": body }))).await?;
+        Ok(v)
     }
 }

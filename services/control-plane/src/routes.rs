@@ -64,6 +64,15 @@ pub fn router(state: Arc<AppState>, allowed_origins: &[String]) -> Router {
             "/integrations/github/repositories",
             get(crate::github_api::repositories),
         )
+        .route("/integrations/github/files", get(crate::ai_changes::files))
+        .route(
+            "/integrations/github/ai-edit",
+            post(crate::ai_changes::ai_edit),
+        )
+        .route(
+            "/integrations/github/pull-requests",
+            post(crate::ai_changes::open_pull_request),
+        )
         .route(
             "/integrations/github/enrich",
             post(crate::github_api::enrich),

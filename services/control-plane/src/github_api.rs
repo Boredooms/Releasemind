@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 type S = State<Arc<AppState>>;
 
-fn github_error(e: &GithubError) -> ApiError {
+pub(crate) fn github_error(e: &GithubError) -> ApiError {
     match e {
         GithubError::Unauthorized | GithubError::InvalidKey => ApiError::new(
             StatusCode::BAD_GATEWAY,
@@ -55,7 +55,7 @@ fn github_error(e: &GithubError) -> ApiError {
     }
 }
 
-fn app(s: &AppState) -> Result<&Arc<GithubApp>, ApiError> {
+pub(crate) fn app(s: &AppState) -> Result<&Arc<GithubApp>, ApiError> {
     s.github.as_ref().ok_or_else(|| {
         ApiError::new(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -65,7 +65,11 @@ fn app(s: &AppState) -> Result<&Arc<GithubApp>, ApiError> {
     })
 }
 
-async fn repository(s: &AppState, t: &Tenant, project: Uuid) -> Result<(String, String), ApiError> {
+pub(crate) async fn repository(
+    s: &AppState,
+    t: &Tenant,
+    project: Uuid,
+) -> Result<(String, String), ApiError> {
     let full = store::repository_of(&s.pool, t.scope, project)
         .await?
         .ok_or_else(|| {

@@ -474,3 +474,36 @@ pub async fn repository_of(
     tx.commit().await?;
     Ok(r.get("repository_full_name"))
 }
+
+/// Audit for a pull request opened through ReleaseMind. `ai_assisted` marks AI-proposed content that a person reviewed.
+pub async fn record_pull_opened(
+    pool: &PgPool,
+    scope: OrganizationScope,
+    actor: &Actor,
+    project_id: Uuid,
+    detail: Value,
+) -> RepoResult<()> {
+    let mut tx = begin(pool, scope).await?;
+    crate::q("SELECT 1 FROM projects WHERE id = $1 AND deleted_at IS NULL")
+        .bind(project_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(RepoError::NotFound)?;
+    write_audit(
+        &mut tx,
+        scope.id(),
+        AuditEntry {
+            actor,
+            action: "github.pull_request.opened",
+            subject_type: "project",
+            subject_id: Some(project_id),
+            release_id: None,
+            before: None,
+            after: Some(detail),
+            correlation_id: Uuid::now_v7(),
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}

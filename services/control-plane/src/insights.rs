@@ -20,7 +20,7 @@ current verified exposure, whether recent windows passed, blocked or were unknow
 Rules: use only numbers present in the JSON; never invent values; say 'unknown' when evidence is missing or insufficient and never describe it as healthy; \
 you cannot approve, advance, pause or roll back anything, so phrase next steps as suggestions for a human. Plain text, no markdown headings.";
 
-fn ai_error(e: &AiError) -> ApiError {
+pub(crate) fn ai_error(e: &AiError) -> ApiError {
     match e {
         AiError::Unauthorized => ApiError::new(
             StatusCode::BAD_GATEWAY,
