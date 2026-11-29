@@ -23,10 +23,13 @@ async fn ready(State(pool): State<PgPool>) -> (StatusCode, Json<Value>) {
             StatusCode::OK,
             Json(json!({ "status": "ready", "database": "ok" })),
         ),
-        Err(_) => (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({ "status": "not_ready", "database": "unreachable" })),
-        ),
+        Err(e) => {
+            tracing::warn!(error = %e, "readiness: database ping failed");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({ "status": "not_ready", "database": "unreachable" })),
+            )
+        }
     }
 }
 
