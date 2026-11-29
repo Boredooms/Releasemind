@@ -15,6 +15,7 @@ import { Table, Td, Th, Tr } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
 import { humanize, maskTail, relativeTime } from '@/lib/format'
 import { GithubMark } from '@/pages/marketing/GithubMark'
+import { AiChange } from '@/components/AiChange'
 import {
   useConnectFlagsmith, useDisconnect, useFlagsmithStatus, useGithubStatus, useInventory, useProvision, usePulls, useRepositories, useSetMapping, useSetRepository, useTestFlagsmith,
   type GithubStatus, type IntegrationView,
@@ -280,6 +281,7 @@ export function GithubIntegration() {
               )}
             </CardBody>
           </Card>
+          {status.data?.installed && <AiChange projectId={project.id} />}
           {status.data?.installed && (
             <Card>
               <CardHeader><CardTitle>Open and recent pull requests · {pulls.data?.repository ?? status.data.repository}</CardTitle></CardHeader>
