@@ -1,0 +1,209 @@
+//! Release orchestrator: consumes the Postgres outbox and drives provider-side effects.
+//!
+//! Every handler is idempotent. A delivery is acknowledged only after its effect is committed, so a
+//! crash between effect and acknowledgement re-delivers the event and the handler finds nothing left to do.
+
+use domain::OrganizationScope;
+use integrations::flagsmith::{FlagProvider, ProviderError};
+use persistence::error::RepoError;
+use persistence::outbox::{self, Claimed, FailOutcome};
+use persistence::rollout::{self, StageToApply};
+use sqlx::PgPool;
+use std::sync::Arc;
+use std::time::Duration;
+use uuid::Uuid;
+
+pub const MAX_ATTEMPTS: i32 = 5;
+const RETRY_SECONDS: i32 = 30;
+const LEASE_SECONDS: i32 = 60;
+
+#[derive(Debug)]
+pub enum HandlerError {
+    /// Worth retrying later (provider rate limit/outage, database blip).
+    Transient(String),
+    /// Will not succeed on retry. The stage/release has already been moved to a safe state.
+    Permanent(String),
+}
+
+impl std::fmt::Display for HandlerError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Transient(m) | Self::Permanent(m) => f.write_str(m),
+        }
+    }
+}
+
+impl std::error::Error for HandlerError {}
+
+impl From<RepoError> for HandlerError {
+    fn from(e: RepoError) -> Self {
+        match e {
+            RepoError::Db(_) => Self::Transient(format!("database: {e}")),
+            other => Self::Permanent(other.to_string()),
+        }
+    }
+}
+
+pub struct Orchestrator<P: FlagProvider> {
+    pool: PgPool,
+    provider: Arc<P>,
+    worker: String,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Tick {
+    pub claimed: usize,
+    pub completed: usize,
+    pub retried: usize,
+    pub dead_lettered: usize,
+}
+
+impl<P: FlagProvider> Orchestrator<P> {
+    pub fn new(pool: PgPool, provider: Arc<P>, worker: impl Into<String>) -> Self {
+        Self {
+            pool,
+            provider,
+            worker: worker.into(),
+        }
+    }
+
+    /// Claims a batch and handles it. Returns what happened so callers (and tests) can assert on it.
+    pub async fn run_once(&self) -> Result<Tick, RepoError> {
+        let batch = outbox::claim(&self.pool, &self.worker, 20, LEASE_SECONDS).await?;
+        let mut tick = Tick {
+            claimed: batch.len(),
+            ..Tick::default()
+        };
+        for ev in batch {
+            match self.handle(&ev).await {
+                Ok(()) => {
+                    outbox::complete(&self.pool, ev.id).await?;
+                    tick.completed += 1;
+                }
+                Err(HandlerError::Permanent(m)) => {
+                    // Already moved to a safe state; do not retry.
+                    tracing::warn!(event = %ev.event_type, error = %m, "event failed permanently");
+                    outbox::complete(&self.pool, ev.id).await?;
+                    tick.completed += 1;
+                }
+                Err(HandlerError::Transient(m)) => {
+                    match outbox::fail(&self.pool, ev.id, &m, MAX_ATTEMPTS, RETRY_SECONDS).await? {
+                        FailOutcome::Retry => tick.retried += 1,
+                        FailOutcome::DeadLettered => tick.dead_lettered += 1,
+                    }
+                }
+            }
+        }
+        Ok(tick)
+    }
+
+    async fn handle(&self, ev: &Claimed) -> Result<(), HandlerError> {
+        let scope = OrganizationScope::new(ev.organization_id);
+        let release_id = ev
+            .payload
+            .get("release_id")
+            .and_then(|v| v.as_str())
+            .and_then(|s| s.parse::<Uuid>().ok());
+        match (ev.event_type.as_str(), release_id) {
+            ("release.analysis.requested", Some(rid)) => {
+                match rollout::complete_analysis(&self.pool, scope, rid).await {
+                    Ok(_) => Ok(()),
+                    // Already analysed (redelivery): nothing left to do.
+                    Err(RepoError::Conflict("release.invalid_transition")) => Ok(()),
+                    Err(e) => Err(e.into()),
+                }
+            }
+            ("rollout.stage.authorized", Some(rid)) => {
+                self.apply_stage(scope, rid, ev.attempts).await
+            }
+            _ => Ok(()),
+        }
+    }
+
+    async fn apply_stage(
+        &self,
+        scope: OrganizationScope,
+        release_id: Uuid,
+        attempts: i16,
+    ) -> Result<(), HandlerError> {
+        let Some(stage) = rollout::load_authorized_stage(&self.pool, scope, release_id).await?
+        else {
+            return Ok(()); // already applied, paused or rolled back
+        };
+        let op = rollout::begin_apply(&self.pool, scope, &stage).await?;
+        match self.write_and_verify(scope, &stage).await {
+            Ok(observed) => {
+                rollout::complete_apply(&self.pool, scope, op, &stage, observed).await?;
+                Ok(())
+            }
+            Err(e) if e.is_retryable() && (attempts as i32) < MAX_ATTEMPTS => {
+                Err(HandlerError::Transient(format!("{}: {e}", e.class())))
+            }
+            Err(e) => {
+                // Failures pause the release instead of guessing: exposure stays at the last verified value.
+                rollout::fail_apply(&self.pool, scope, op, &stage, e.class(), &e.to_string())
+                    .await?;
+                Err(HandlerError::Permanent(format!("{}: {e}", e.class())))
+            }
+        }
+    }
+
+    async fn write_and_verify(
+        &self,
+        scope: OrganizationScope,
+        stage: &StageToApply,
+    ) -> Result<u8, ProviderError> {
+        let project = stage.flagsmith_project_id.ok_or_else(|| {
+            ProviderError::InvalidResponse(
+                "release.environment_unmapped: project has no flagsmith_project_id".into(),
+            )
+        })?;
+        let segment = match stage.segment_id {
+            Some(id) => id,
+            None => {
+                let name = stage.segment_key.as_deref().ok_or_else(|| {
+                    ProviderError::InvalidResponse(
+                        "release.feature_required: no segment mapped".into(),
+                    )
+                })?;
+                let id = self
+                    .provider
+                    .find_segment_id(project, name)
+                    .await?
+                    .ok_or(ProviderError::NotFound)?;
+                if let Err(e) =
+                    rollout::record_segment_id(&self.pool, scope, stage.release_id, id).await
+                {
+                    tracing::warn!(error = %e, "could not cache segment id");
+                }
+                id
+            }
+        };
+        let pct = u8::try_from(stage.percentage)
+            .map_err(|_| ProviderError::InvalidResponse("percentage out of range".into()))?;
+        let out = self
+            .provider
+            .set_segment_percentage(project, segment, pct)
+            .await?;
+        if !out.verified {
+            return Err(ProviderError::VerificationMismatch {
+                desired: pct,
+                observed: Some(out.observed),
+            });
+        }
+        Ok(out.observed)
+    }
+
+    /// Runs until the process stops. `on_tick` is called every iteration (heartbeat hook).
+    pub async fn run_forever<F, Fut>(&self, interval: Duration, mut on_tick: F)
+    where
+        F: FnMut(Result<Tick, RepoError>) -> Fut,
+        Fut: std::future::Future<Output = ()>,
+    {
+        loop {
+            let r = self.run_once().await;
+            on_tick(r).await;
+            tokio::time::sleep(interval).await;
+        }
+    }
+}

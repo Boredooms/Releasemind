@@ -19,10 +19,10 @@ Official docs: <https://docs.flagsmith.com> · API Explorer: <https://api.flagsm
 ## Authentication
 
 ```http
-Authorization: Token <organisation_api_token>
+Authorization: Api-Key <organisation_api_key>
 ```
 
-Scope: the token's project access. ReleaseMind stores one token per organisation (encrypted) and never exposes it to the browser. Requests use `FLAGSMITH_API_URL` as base.
+Verified 2026-11-29: organisation API keys use the `Api-Key` scheme; `Token` is for user tokens (see [flagsmith-verification](flagsmith-verification.md#live-verification-log)). Scope: the key's project access. ReleaseMind stores one token per organisation (encrypted) and never exposes it to the browser. Requests use `FLAGSMITH_API_URL` as base.
 
 ## Operations used
 

@@ -78,14 +78,14 @@ pub async fn create_release(
     let release_id = Uuid::now_v7();
     let mut tx = begin(pool, scope).await?;
 
-    let exists = sqlx::query("SELECT 1 FROM projects WHERE id = $1 AND deleted_at IS NULL")
+    let exists = crate::q("SELECT 1 FROM projects WHERE id = $1 AND deleted_at IS NULL")
         .bind(new.project_id)
         .fetch_optional(&mut *tx)
         .await?;
     if exists.is_none() {
         return Err(RepoError::NotFound);
     }
-    sqlx::query(
+    crate::q(
         "INSERT INTO releases (id, organization_id, project_id, name, environment, policy_snapshot, \
          policy_snapshot_hash, window_seconds, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
     )
@@ -107,7 +107,7 @@ pub async fn create_release(
         other => other,
     })?;
     for (i, pct) in new.ladder.iter().enumerate() {
-        sqlx::query(
+        crate::q(
             "INSERT INTO rollout_stages (id, organization_id, release_id, position, percentage, requires_approval) \
              VALUES ($1,$2,$3,$4,$5,$6)",
         )
@@ -121,7 +121,7 @@ pub async fn create_release(
         .await?;
     }
     for (feature, segment) in &new.flags {
-        sqlx::query(
+        crate::q(
             "INSERT INTO release_flags (id, organization_id, release_id, feature_key, segment_key, environment) \
              VALUES ($1,$2,$3,$4,$5,$6)",
         )
@@ -170,7 +170,7 @@ pub async fn create_release(
 }
 
 async fn fetch_release(tx: &mut Tx, id: Uuid) -> RepoResult<Option<Value>> {
-    let row = sqlx::query(
+    let row = crate::q(
         "SELECT to_jsonb(r) || jsonb_build_object(\
            'stages', COALESCE((SELECT jsonb_agg(to_jsonb(s) - 'threshold_overrides' ORDER BY s.position) \
                                FROM rollout_stages s WHERE s.release_id = r.id), '[]'::jsonb), \
@@ -195,7 +195,7 @@ pub async fn get_release(pool: &PgPool, scope: OrganizationScope, id: Uuid) -> R
 
 pub async fn list_releases(pool: &PgPool, scope: OrganizationScope) -> RepoResult<Vec<Value>> {
     let mut tx = begin(pool, scope).await?;
-    let rows = sqlx::query(
+    let rows = crate::q(
         "SELECT to_jsonb(x) AS j FROM (SELECT id, organization_id, project_id, name, environment, status, risk_level, \
          current_percentage, target_percentage, version, created_at, started_at, completed_at \
          FROM releases WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200) x",
@@ -212,14 +212,14 @@ pub async fn release_timeline(
     release_id: Uuid,
 ) -> RepoResult<Vec<Value>> {
     let mut tx = begin(pool, scope).await?;
-    let exists = sqlx::query("SELECT 1 FROM releases WHERE id = $1")
+    let exists = crate::q("SELECT 1 FROM releases WHERE id = $1")
         .bind(release_id)
         .fetch_optional(&mut *tx)
         .await?;
     if exists.is_none() {
         return Err(RepoError::NotFound);
     }
-    let rows = sqlx::query(
+    let rows = crate::q(
         "SELECT to_jsonb(a) AS j FROM (SELECT id, occurred_at, actor_type, actor_id, actor_label, action, subject_type, \
          subject_id, result, before, after FROM audit_logs WHERE release_id = $1 ORDER BY occurred_at, id LIMIT 500) a",
     )
@@ -262,7 +262,7 @@ pub async fn apply_command_tx(
     actor: &Actor,
     reason: Option<&str>,
 ) -> RepoResult<Applied> {
-    let row = sqlx::query(
+    let row = crate::q(
         "SELECT status, project_id, created_by, current_stage_id, window_seconds FROM releases \
          WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
     )
@@ -309,7 +309,7 @@ pub async fn apply_command_tx(
     match outcome.id {
         "T3" => {
             let flags: i64 =
-                sqlx::query("SELECT count(*) AS c FROM release_flags WHERE release_id = $1")
+                crate::q("SELECT count(*) AS c FROM release_flags WHERE release_id = $1")
                     .bind(release_id)
                     .fetch_one(&mut **tx)
                     .await?
@@ -317,7 +317,7 @@ pub async fn apply_command_tx(
             if flags == 0 {
                 return Err(RepoError::Precondition("release.feature_required"));
             }
-            let drift: i64 = sqlx::query("SELECT count(*) AS c FROM integration_drift WHERE project_id = $1 AND resolved_at IS NULL")
+            let drift: i64 = crate::q("SELECT count(*) AS c FROM integration_drift WHERE project_id = $1 AND resolved_at IS NULL")
                 .bind(project_id)
                 .fetch_one(&mut **tx)
                 .await?
@@ -325,13 +325,13 @@ pub async fn apply_command_tx(
             if drift > 0 {
                 return Err(RepoError::Conflict("integration.drift_detected"));
             }
-            let st = sqlx::query("SELECT id, percentage FROM rollout_stages WHERE release_id = $1 ORDER BY position LIMIT 1")
+            let st = crate::q("SELECT id, percentage FROM rollout_stages WHERE release_id = $1 ORDER BY position LIMIT 1")
                 .bind(release_id)
                 .fetch_optional(&mut **tx)
                 .await?
                 .ok_or(RepoError::Precondition("release.invalid_stages"))?;
             let sid: Uuid = st.get("id");
-            sqlx::query("UPDATE rollout_stages SET status = 'authorized' WHERE id = $1")
+            crate::q("UPDATE rollout_stages SET status = 'authorized' WHERE id = $1")
                 .bind(sid)
                 .execute(&mut **tx)
                 .await?;
@@ -341,7 +341,7 @@ pub async fn apply_command_tx(
         }
         "T7" => {
             if let Some(sid) = current_stage_id {
-                sqlx::query("UPDATE rollout_stages SET status = 'paused' WHERE id = $1 AND status = 'active'")
+                crate::q("UPDATE rollout_stages SET status = 'paused' WHERE id = $1 AND status = 'active'")
                     .bind(sid)
                     .execute(&mut **tx)
                     .await?;
@@ -349,7 +349,7 @@ pub async fn apply_command_tx(
         }
         "T8" => {
             if let Some(sid) = current_stage_id {
-                sqlx::query(
+                crate::q(
                     "UPDATE rollout_stages SET status = 'active', window_started_at = now(), \
                      window_closes_at = now() + make_interval(secs => COALESCE(window_seconds, $2)) \
                      WHERE id = $1 AND status = 'paused'",
@@ -362,7 +362,7 @@ pub async fn apply_command_tx(
         }
         "T10" => {
             if let Some(sid) = current_stage_id {
-                sqlx::query("UPDATE rollout_stages SET status = 'rolled_back', completed_at = now() WHERE id = $1")
+                crate::q("UPDATE rollout_stages SET status = 'rolled_back', completed_at = now() WHERE id = $1")
                     .bind(sid)
                     .execute(&mut **tx)
                     .await?;
@@ -372,7 +372,7 @@ pub async fn apply_command_tx(
     }
 
     let terminal = outcome.to.is_terminal();
-    sqlx::query(
+    crate::q(
         "UPDATE releases SET status = $2, version = version + 1, \
            started_at = CASE WHEN $3 THEN now() ELSE started_at END, \
            completed_at = CASE WHEN $4 THEN now() ELSE completed_at END, \

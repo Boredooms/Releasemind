@@ -178,6 +178,36 @@ impl ControlPlaneConfig {
     }
 }
 
+/// Release-orchestrator settings: common + Flagsmith + heartbeat.
+#[derive(Debug, Clone)]
+pub struct OrchestratorConfig {
+    pub common: CommonConfig,
+    pub flagsmith_api_url: String,
+    pub flagsmith_organization_token: Secret,
+    pub heartbeat_url: Option<String>,
+}
+
+impl OrchestratorConfig {
+    pub fn from_lookup(get: Lookup<'_>) -> Result<Self, ConfigError> {
+        Ok(Self {
+            common: CommonConfig::from_lookup(
+                get,
+                "release-orchestrator",
+                "ORCHESTRATOR_BIND",
+                8082,
+            )?,
+            flagsmith_api_url: get("FLAGSMITH_API_URL")
+                .unwrap_or_else(|| "https://api.flagsmith.com".into()),
+            flagsmith_organization_token: required_secret(get, "FLAGSMITH_ORGANIZATION_TOKEN")?,
+            heartbeat_url: get("BETTERSTACK_HEARTBEAT_ORCHESTRATOR_URL")
+                .filter(|v| !v.trim().is_empty()),
+        })
+    }
+
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from_lookup(&process_env)
+    }
+}
 /// Browser origins allowed by CORS and accepted as Clerk zp.
 fn allowed_origins(get: Lookup<'_>, app_base_url: &str) -> Vec<String> {
     let mut v: Vec<String> = match get("CLERK_ALLOWED_ORIGINS") {
@@ -294,6 +324,22 @@ mod tests {
         let err = load(&m).unwrap_err();
         assert_eq!(err, ConfigError::Invalid("INTERNAL_SERVICE_SECRET"));
         assert!(!err.to_string().contains("short"));
+    }
+
+    #[test]
+    fn orchestrator_config_requires_flagsmith_token_and_redacts_it() {
+        let mut m = env();
+        m.insert(
+            "FLAGSMITH_ORGANIZATION_TOKEN",
+            "fs-secret-token-value".into(),
+        );
+        let cfg = OrchestratorConfig::from_lookup(&|k| m.get(k).cloned()).unwrap();
+        assert!(!format!("{cfg:?}").contains("fs-secret-token-value"));
+        m.remove("FLAGSMITH_ORGANIZATION_TOKEN");
+        assert_eq!(
+            OrchestratorConfig::from_lookup(&|k| m.get(k).cloned()).unwrap_err(),
+            ConfigError::Missing("FLAGSMITH_ORGANIZATION_TOKEN")
+        );
     }
 
     #[test]

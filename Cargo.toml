@@ -45,9 +45,11 @@ sha2 = "0.10"
 jsonwebtoken = "9"
 dotenvy = "0.15"
 base64 = "0.22"
+async-trait = "0.1"
 
 # dev
 proptest = "1"
+wiremock = "0.6"
 
 [profile.release]
 opt-level = 3

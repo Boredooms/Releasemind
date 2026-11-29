@@ -29,7 +29,7 @@ pub async fn create_project(
         Actor::System { .. } => None,
     };
     let mut tx = begin(pool, scope).await?;
-    let row = sqlx::query(
+    let row = crate::q(
         "INSERT INTO projects (id, organization_id, name, slug, repository_full_name, created_by) \
          VALUES ($1,$2,$3,$4,$5,$6) \
          RETURNING to_jsonb(projects.*) - 'deleted_at' AS j",
@@ -82,7 +82,7 @@ pub async fn create_project(
 
 pub async fn list_projects(pool: &PgPool, scope: OrganizationScope) -> RepoResult<Vec<Value>> {
     let mut tx = begin(pool, scope).await?;
-    let rows = sqlx::query(
+    let rows = crate::q(
         "SELECT to_jsonb(p) - 'deleted_at' AS j FROM (SELECT id, organization_id, name, slug, description, \
          repository_full_name, default_branch, default_environment, created_at FROM projects \
          WHERE organization_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 200) p",

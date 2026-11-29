@@ -1,1 +1,3 @@
-//! Provider adapters: Flagsmith, GitHub App, Resend, Better Stack (M3).
+//! Provider adapters. Every provider path, header and payload shape lives inside its adapter
+//! module; nothing outside this crate builds a provider URL.
+pub mod flagsmith;

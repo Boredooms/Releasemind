@@ -28,7 +28,7 @@ pub async fn write_audit(tx: &mut Tx, organization_id: Uuid, e: AuditEntry<'_>) 
         Actor::User { id, .. } => ("user", Some(*id), None),
         Actor::System { label } => ("system", None, Some(*label)),
     };
-    sqlx::query(
+    crate::q(
         "INSERT INTO audit_logs (id, organization_id, actor_type, actor_id, actor_label, action, subject_type, \
          subject_id, release_id, result, before, after, correlation_id) \
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'success',$10,$11,$12)",
@@ -63,7 +63,7 @@ pub async fn enqueue_outbox(
     organization_id: Uuid,
     e: OutboxEvent<'_>,
 ) -> RepoResult<()> {
-    sqlx::query(
+    crate::q(
         "INSERT INTO outbox_events (id, event_type, aggregate_type, aggregate_id, organization_id, payload, correlation_id) \
          VALUES ($1,$2,$3,$4,$5,$6,$7)",
     )

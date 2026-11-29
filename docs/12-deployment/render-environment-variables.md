@@ -41,6 +41,12 @@ Staging and production (values never documented here).
 | `FLAGSMITH_API_URL` | orchestrator | yes (default `https://api.flagsmith.com`) |
 | `FLAGSMITH_EDGE_URL` | orchestrator | yes (default `https://edge.api.flagsmith.com`) |
 | `FLAGSMITH_ORGANIZATION_TOKEN` | orchestrator | yes (demo project) |
+| `FLAGSMITH_ENVIRONMENT_KEY` | orchestrator | no (client-side evaluation key) |
+| `ENCRYPTION_KEY_VERSION` | control-plane, orchestrator | no (default `1`) |
+| `CONTROL_PLANE_BIND` | control-plane | no (default `0.0.0.0:8080`, or `PORT`) |
+| `CLERK_ALLOWED_ORIGINS` | control-plane | no (comma-separated; defaults to local dev origins plus `APP_BASE_URL`) |
+| `GITHUB_CLIENT_ID` | ingress | no (App client id; the App id is used for tokens) |
+| `BETTERSTACK_INGESTING_HOST` | all | no (source ingest host) |
 | `GITHUB_APP_ID` | ingress | yes |
 | `GITHUB_PRIVATE_KEY` | ingress | yes (PEM, newlines literal) |
 | `GITHUB_WEBHOOK_SECRET` | ingress | yes |

@@ -8,10 +8,10 @@ pub type Tx = Transaction<'static, Postgres>;
 /// Begins a transaction as `releasemind_app` with `app.organization_id` bound (RLS fail-closed).
 pub async fn begin(pool: &PgPool, scope: OrganizationScope) -> RepoResult<Tx> {
     let mut tx = pool.begin().await?;
-    sqlx::query("SET LOCAL ROLE releasemind_app")
+    crate::q("SET LOCAL ROLE releasemind_app")
         .execute(&mut *tx)
         .await?;
-    sqlx::query("SELECT set_config('app.organization_id', $1, true)")
+    crate::q("SELECT set_config('app.organization_id', $1, true)")
         .bind(scope.id().to_string())
         .execute(&mut *tx)
         .await?;
@@ -22,7 +22,7 @@ pub async fn begin(pool: &PgPool, scope: OrganizationScope) -> RepoResult<Tx> {
 /// SECURITY DEFINER functions are reachable.
 pub async fn begin_unscoped(pool: &PgPool) -> RepoResult<Tx> {
     let mut tx = pool.begin().await?;
-    sqlx::query("SET LOCAL ROLE releasemind_app")
+    crate::q("SET LOCAL ROLE releasemind_app")
         .execute(&mut *tx)
         .await?;
     Ok(tx)

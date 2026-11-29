@@ -71,6 +71,23 @@ If the budget is exhausted, the stage becomes `verification_failed` and the rele
 
 Stored on `release_operations.observed_state` and surfaced by the API.
 
+## Live verification log
+
+Verified: 2026-11-29 against `https://api.flagsmith.com/api/v1` (project `ReleaseMind`, Development environment) using an organisation API key. These results supersede the draft shapes in [flagsmith-management-api](flagsmith-management-api.md).
+
+| Operation | Result |
+| --- | --- |
+| Authentication | `Authorization: Api-Key <organisation key>` returns 200. `Token <key>` is the header for user tokens and also returns 200 for that token type. |
+| `GET /projects/` | bare JSON array |
+| `GET /environments/?project={id}` | paged object `{count,next,previous,results}`; each environment has `id` and `api_key` |
+| `GET /projects/{id}/features/`, `/segments/` | paged objects |
+| `POST /projects/{id}/features/` | 201; body `{name, description, default_enabled, initial_value, type}` |
+| `POST /projects/{id}/segments/` | 201; a `PERCENTAGE_SPLIT` condition requires `property: null` (an empty string is rejected with 400) and `value` as a string, for example `"1"` |
+| `POST /features/feature-segments/` | 201; body `{feature, segment, environment, priority}` |
+| `POST /features/featurestates/` | 400 `This environment uses v2 feature versioning`. Segment overrides are created through `POST /environments/{id}/features/{feature}/versions/`, then `POST .../versions/{uuid}/featurestates/` with `feature_segment: {segment, priority}`, then `POST .../versions/{uuid}/publish/`. All three returned 2xx. |
+| `PATCH /projects/{id}/segments/{segment}/` with `{"rules": <rules read immediately before>}` | 200. Rule and condition ids stay stable and only the split value changes. A separate read confirmed the new value. |
+
+The `integrations` crate implements exactly these operations. `cargo test -p releasemind-integrations --test live_flagsmith -- --ignored` performs a real write of 1 to 5 to 1 with a verification read after each write.
 ## Drift versus mismatch
 
 | Situation | Classification |

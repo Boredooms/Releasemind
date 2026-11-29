@@ -7,7 +7,7 @@ use sqlx::{PgPool, Row};
 
 async fn rows(pool: &PgPool, scope: OrganizationScope, sql: &str) -> RepoResult<Vec<Value>> {
     let mut tx = begin(pool, scope).await?;
-    let r = sqlx::query(sql).fetch_all(&mut *tx).await?;
+    let r = crate::q(sql).fetch_all(&mut *tx).await?;
     tx.commit().await?;
     Ok(r.into_iter().map(|r| r.get("j")).collect())
 }
@@ -68,7 +68,7 @@ pub async fn list_integrations(pool: &PgPool, scope: OrganizationScope) -> RepoR
 
 pub async fn dashboard(pool: &PgPool, scope: OrganizationScope) -> RepoResult<Value> {
     let mut tx = begin(pool, scope).await?;
-    let r = sqlx::query(
+    let r = crate::q(
         "SELECT jsonb_build_object(\
            'active_releases', (SELECT count(*) FROM releases WHERE status IN ('running','awaiting_approval','paused','rolling_back') AND deleted_at IS NULL), \
            'pending_approvals', (SELECT count(*) FROM approvals WHERE status = 'pending'), \

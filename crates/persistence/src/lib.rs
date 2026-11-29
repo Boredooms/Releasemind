@@ -4,15 +4,23 @@ pub mod approvals;
 pub mod audit;
 pub mod error;
 pub mod identity;
+pub mod outbox;
 pub mod projects;
 pub mod queries;
 pub mod releases;
+pub mod rollout;
 pub mod tenant;
 
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::PgPool;
 use std::str::FromStr;
 use std::time::Duration;
+
+/// Every query goes through here: unnamed statements work behind Supabase's transaction pooler,
+/// which cannot reuse named prepared statements across pooled connections.
+pub(crate) fn q(sql: &str) -> sqlx::query::Query<'_, sqlx::Postgres, sqlx::postgres::PgArguments> {
+    sqlx::query(sql).persistent(false)
+}
 
 /// Embedded migrations (migrations/ at the repository root).
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");
@@ -40,6 +48,6 @@ pub fn connect_lazy(url: &str, max_connections: u32) -> Result<PgPool, DbError> 
 }
 
 pub async fn ping(pool: &PgPool) -> Result<(), DbError> {
-    sqlx::query("SELECT 1").execute(pool).await?;
+    q("SELECT 1").execute(pool).await?;
     Ok(())
 }

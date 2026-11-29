@@ -20,7 +20,7 @@ pub async fn request_stage_approval(
         label: "orchestrator",
     };
     let mut tx = begin(pool, scope).await?;
-    let rel = sqlx::query(
+    let rel = crate::q(
         "SELECT created_by, current_stage_id, current_percentage, policy_snapshot FROM releases \
          WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
     )
@@ -42,7 +42,7 @@ pub async fn request_stage_approval(
         .unwrap_or(86_400);
 
     // No stage advance without a fresh `pass` decision.
-    let decision = sqlx::query(
+    let decision = crate::q(
         "SELECT id, result FROM release_decisions WHERE release_id = $1 AND stage_id = $2 \
          ORDER BY evaluated_at DESC LIMIT 1",
     )
@@ -56,7 +56,7 @@ pub async fn request_stage_approval(
     };
     let decision_id: Uuid = decision.get("id");
 
-    let next = sqlx::query(
+    let next = crate::q(
         "SELECT id, percentage FROM rollout_stages WHERE release_id = $1 AND status = 'pending' ORDER BY position LIMIT 1",
     )
     .bind(release_id)
@@ -75,13 +75,13 @@ pub async fn request_stage_approval(
         None,
     )
     .await?;
-    sqlx::query("UPDATE rollout_stages SET status = 'awaiting_approval' WHERE id = $1")
+    crate::q("UPDATE rollout_stages SET status = 'awaiting_approval' WHERE id = $1")
         .bind(next_id)
         .execute(&mut *tx)
         .await?;
 
     let approval_id = Uuid::now_v7();
-    sqlx::query(
+    crate::q(
         "INSERT INTO approvals (id, organization_id, release_id, stage_id, kind, from_percentage, to_percentage, \
          requested_by, requested_at, expires_at, decision_id) \
          VALUES ($1,$2,$3,$4,'stage_advance',$5,$6,$7,$8,$9,$10)",
@@ -133,7 +133,7 @@ pub async fn decide_approval(
         Actor::System { .. } => return Err(RepoError::Forbidden("approval:decide (user)")),
     };
     let mut tx = begin(pool, scope).await?;
-    let ap = sqlx::query(
+    let ap = crate::q(
         "SELECT release_id, stage_id, status, requested_by, expires_at, to_percentage, decision_id \
          FROM approvals WHERE id = $1 FOR UPDATE",
     )
@@ -153,7 +153,7 @@ pub async fn decide_approval(
     if expires_at <= now {
         return Err(RepoError::Conflict("approval.expired"));
     }
-    let allow_self: bool = sqlx::query("SELECT COALESCE((settings->>'allow_self_approval')::boolean, false) AS a FROM organizations WHERE id = $1")
+    let allow_self: bool = crate::q("SELECT COALESCE((settings->>'allow_self_approval')::boolean, false) AS a FROM organizations WHERE id = $1")
         .bind(scope.id())
         .fetch_one(&mut *tx)
         .await?
@@ -163,7 +163,7 @@ pub async fn decide_approval(
     }
     if approve {
         // Evidence must still be valid: latest decision is `pass` and younger than two windows.
-        let ev = sqlx::query(
+        let ev = crate::q(
             "SELECT d.result, d.evaluated_at, r.window_seconds FROM release_decisions d \
              JOIN releases r ON r.id = d.release_id \
              WHERE d.release_id = $1 AND d.stage_id = (SELECT current_stage_id FROM releases WHERE id = $1) \
@@ -191,7 +191,7 @@ pub async fn decide_approval(
         Command::ApprovalRejected
     };
     apply_command_tx(&mut tx, scope, release_id, cmd, actor, reason).await?;
-    sqlx::query("UPDATE approvals SET status = $2, decided_by = $3, decided_at = $4, reason = $5 WHERE id = $1")
+    crate::q("UPDATE approvals SET status = $2, decided_by = $3, decided_at = $4, reason = $5 WHERE id = $1")
         .bind(approval_id)
         .bind(if approve { "approved" } else { "rejected" })
         .bind(decider)
@@ -201,14 +201,14 @@ pub async fn decide_approval(
         .await?;
     if let Some(sid) = stage_id {
         let stage_status = if approve { "authorized" } else { "pending" };
-        sqlx::query("UPDATE rollout_stages SET status = $2 WHERE id = $1")
+        crate::q("UPDATE rollout_stages SET status = $2 WHERE id = $1")
             .bind(sid)
             .bind(stage_status)
             .execute(&mut *tx)
             .await?;
     }
     if approve {
-        sqlx::query("UPDATE releases SET target_percentage = $2 WHERE id = $1")
+        crate::q("UPDATE releases SET target_percentage = $2 WHERE id = $1")
             .bind(release_id)
             .bind(to_pct)
             .execute(&mut *tx)
@@ -261,7 +261,7 @@ pub async fn expire_due_approvals(
         label: "maintenance-worker",
     };
     let mut tx = begin(pool, scope).await?;
-    let due = sqlx::query("SELECT id, release_id, stage_id FROM approvals WHERE status = 'pending' AND expires_at <= $1 FOR UPDATE")
+    let due = crate::q("SELECT id, release_id, stage_id FROM approvals WHERE status = 'pending' AND expires_at <= $1 FOR UPDATE")
         .bind(now)
         .fetch_all(&mut *tx)
         .await?;
@@ -269,12 +269,12 @@ pub async fn expire_due_approvals(
         let id: Uuid = d.get("id");
         let release_id: Uuid = d.get("release_id");
         let stage_id: Option<Uuid> = d.get("stage_id");
-        sqlx::query("UPDATE approvals SET status = 'expired' WHERE id = $1")
+        crate::q("UPDATE approvals SET status = 'expired' WHERE id = $1")
             .bind(id)
             .execute(&mut *tx)
             .await?;
         if let Some(sid) = stage_id {
-            sqlx::query("UPDATE rollout_stages SET status = 'pending' WHERE id = $1 AND status = 'awaiting_approval'")
+            crate::q("UPDATE rollout_stages SET status = 'pending' WHERE id = $1 AND status = 'awaiting_approval'")
                 .bind(sid)
                 .execute(&mut *tx)
                 .await?;

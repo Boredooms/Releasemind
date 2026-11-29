@@ -31,7 +31,7 @@ pub async fn upsert_user(
     name: Option<&str>,
 ) -> RepoResult<UserRow> {
     let mut tx = begin_unscoped(pool).await?;
-    let row = sqlx::query(
+    let row = crate::q(
         "INSERT INTO users (id, external_id, email, name, last_seen_at) VALUES ($1,$2,$3,$4,now()) \
          ON CONFLICT (external_id) DO UPDATE SET email = EXCLUDED.email, \
            name = COALESCE(EXCLUDED.name, users.name), last_seen_at = now() \
@@ -53,7 +53,7 @@ pub async fn upsert_user(
 
 pub async fn memberships_for_user(pool: &PgPool, user_id: Uuid) -> RepoResult<Vec<Membership>> {
     let mut tx = begin_unscoped(pool).await?;
-    let rows = sqlx::query("SELECT organization_id, role, organization_name, organization_slug FROM resolve_memberships($1)")
+    let rows = crate::q("SELECT organization_id, role, organization_name, organization_slug FROM resolve_memberships($1)")
         .bind(user_id)
         .fetch_all(&mut *tx)
         .await?;
@@ -79,7 +79,7 @@ pub async fn create_organization(
     let org_id = Uuid::now_v7();
     let scope = OrganizationScope::new(org_id);
     let mut tx = begin(pool, scope).await?;
-    sqlx::query("INSERT INTO organizations (id, name, slug, created_by) VALUES ($1,$2,$3,$4)")
+    crate::q("INSERT INTO organizations (id, name, slug, created_by) VALUES ($1,$2,$3,$4)")
         .bind(org_id)
         .bind(name)
         .bind(slug)
@@ -92,7 +92,7 @@ pub async fn create_organization(
             }
             other => other,
         })?;
-    sqlx::query(
+    crate::q(
         "INSERT INTO memberships (id, organization_id, user_id, role) VALUES ($1,$2,$3,'owner')",
     )
     .bind(Uuid::now_v7())
@@ -142,12 +142,11 @@ pub async fn create_organization(
 }
 pub async fn find_user(pool: &PgPool, external_id: &str) -> RepoResult<Option<UserRow>> {
     let mut tx = begin_unscoped(pool).await?;
-    let row = sqlx::query(
-        "SELECT id, email, name FROM users WHERE external_id = $1 AND deleted_at IS NULL",
-    )
-    .bind(external_id)
-    .fetch_optional(&mut *tx)
-    .await?;
+    let row =
+        crate::q("SELECT id, email, name FROM users WHERE external_id = $1 AND deleted_at IS NULL")
+            .bind(external_id)
+            .fetch_optional(&mut *tx)
+            .await?;
     tx.commit().await?;
     Ok(row.map(|r| UserRow {
         id: r.get("id"),
