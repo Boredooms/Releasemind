@@ -38,3 +38,7 @@ logs/
 /*.txt
 *.log
 
+# demo video pipeline and agent tooling: local only, never shipped
+video/
+.skills-src/
+.claude/
