@@ -264,6 +264,21 @@ impl GithubApp {
         Ok(v.as_array().cloned().unwrap_or_default())
     }
 
+    /// Installations of this app (`GET /app/installations`, app JWT).
+    pub async fn installations(&self) -> Result<Vec<Value>, GithubError> {
+        let v = self.as_app("/app/installations?per_page=100").await?;
+        Ok(v.as_array().cloned().unwrap_or_default())
+    }
+    /// Repositories an installation can access (`GET /installation/repositories`, installation token).
+    pub async fn installation_repositories(
+        &self,
+        t: &InstallationToken,
+    ) -> Result<Vec<Value>, GithubError> {
+        let v = self
+            .get(t, "/installation/repositories?per_page=100")
+            .await?;
+        Ok(v["repositories"].as_array().cloned().unwrap_or_default())
+    }
     /// A token for the installation; cached for at most 50 minutes and refreshed before GitHub's own expiry.
     pub async fn installation_token(
         &self,

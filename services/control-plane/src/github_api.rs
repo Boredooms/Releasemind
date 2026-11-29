@@ -292,3 +292,33 @@ pub async fn release_changes(
         json!({ "items": store::list_changes(&s.pool, t.scope, id).await? }),
     ))
 }
+/// Repositories the ReleaseMind GitHub App can see, across its installations, so a project can pick one
+/// instead of typing it. Requires `integration:manage`.
+pub async fn repositories(State(s): S, t: Tenant) -> Result<Json<Value>, ApiError> {
+    t.require(Permission::IntegrationManage)?;
+    let gh = app(&s)?;
+    let info = gh.app_info().await.map_err(|e| github_error(&e))?;
+    let mut items = vec![];
+    for inst in gh.installations().await.map_err(|e| github_error(&e))? {
+        let Some(id) = inst["id"].as_i64() else {
+            continue;
+        };
+        let token = gh
+            .installation_token(id)
+            .await
+            .map_err(|e| github_error(&e))?;
+        for r in gh
+            .installation_repositories(&token)
+            .await
+            .map_err(|e| github_error(&e))?
+        {
+            items.push(json!({
+                "full_name": r["full_name"], "private": r["private"], "default_branch": r["default_branch"],
+                "html_url": r["html_url"], "pushed_at": r["pushed_at"], "installation_id": id, "account": inst["account"]["login"],
+            }));
+        }
+    }
+    Ok(Json(
+        json!({ "app": { "slug": info["slug"], "name": info["name"], "html_url": info["html_url"] }, "items": items }),
+    ))
+}

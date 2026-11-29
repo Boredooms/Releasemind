@@ -265,3 +265,19 @@ async fn enrich_and_pulls_report_not_configured_and_changes_404_for_unknown_rele
     .await;
     assert_eq!(s, StatusCode::NOT_FOUND, "{b}");
 }
+#[tokio::test]
+async fn repository_list_names_the_missing_app_configuration() {
+    let a = app().await;
+    let (_, t, org, _) = seed(&a).await;
+    let (s, b) = call(
+        &a,
+        "GET",
+        "/api/v1/integrations/github/repositories",
+        &t,
+        Some(&org),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(b["error"]["code"], "github.not_configured");
+}
