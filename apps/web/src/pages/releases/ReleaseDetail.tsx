@@ -20,6 +20,7 @@ import { useEnrich, useReleaseChanges } from '@/lib/integration-queries'
 import { Input } from '@/components/ui/input'
 import { CiBadge } from '@/pages/Integrations'
 import { Badge } from '@/components/ui/badge'
+import { AiSummary } from '@/components/AiSummary'
 
 const ACTIONS: Record<string, { label: string; icon: typeof Play; needsReason: boolean; variant: 'primary' | 'secondary' | 'danger'; hint: string }> = {
   analyze: { label: 'Analyze', icon: ScanSearch, needsReason: false, variant: 'secondary', hint: 'Score risk from linked changes.' },
@@ -204,6 +205,7 @@ function Changes({ releaseId, projectId }: { releaseId: string; projectId: strin
             <TabsList className="mb-4">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="evidence">Evidence</TabsTrigger>
+              <TabsTrigger value="ai">AI summary</TabsTrigger>
               <TabsTrigger value="changes">Changes</TabsTrigger>
               <TabsTrigger value="policy">Policy</TabsTrigger>
               <TabsTrigger value="timeline">Timeline</TabsTrigger>
@@ -225,6 +227,7 @@ function Changes({ releaseId, projectId }: { releaseId: string; projectId: strin
                 </CardBody>
               </Card>
             </TabsContent>
+            <TabsContent value="ai"><AiSummary releaseId={r.id} /></TabsContent>
             <TabsContent value="evidence"><Card><Evidence releaseId={r.id} /></Card></TabsContent>
             <TabsContent value="changes"><Card><Changes releaseId={r.id} projectId={r.project_id} /></Card></TabsContent>
             <TabsContent value="policy">
