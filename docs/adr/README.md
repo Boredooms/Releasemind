@@ -39,6 +39,7 @@ All architectural decisions.
 | [ADR-025](adr-025-integration-ingress-placement.md) | Integration ingress placement | Separate deployable that only verifies and stores | Accepted |
 | [ADR-026](adr-026-stage-one-rollback-split.md) | Stage-1 rollback split | 0 % split with read-back instead of an unverified override toggle | Accepted |
 | [ADR-027](adr-027-approval-email-notifications.md) | Approval email notifications | Resend via the notifier, extra org recipients, delivery tracked | Accepted |
+| [ADR-028](adr-028-ai-assisted-pull-requests.md) | AI-assisted pull requests | Model proposes, a person reviews and opens; never merged here | Accepted |
 
 ## Template
 

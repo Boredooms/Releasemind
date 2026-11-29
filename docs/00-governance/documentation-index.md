@@ -460,10 +460,11 @@ Architecture decision records 001-020.
 | [`adr/adr-025-integration-ingress-placement.md`](../adr/adr-025-integration-ingress-placement.md) | ADR-025: Integration ingress is a separate deployable |
 | [`adr/adr-026-stage-one-rollback-split.md`](../adr/adr-026-stage-one-rollback-split.md) | ADR-026: Stage-1 rollback writes a 0 % split instead of disabling the override |
 | [`adr/adr-027-approval-email-notifications.md`](../adr/adr-027-approval-email-notifications.md) | ADR-027: Approval emails through Resend, with organisation-level extra recipients |
+| [`adr/adr-028-ai-assisted-pull-requests.md`](../adr/adr-028-ai-assisted-pull-requests.md) | ADR-028: AI-assisted code changes open pull requests only on explicit request |
 
 ## Totals
 
-321 Markdown documents are indexed above.
+322 Markdown documents are indexed above.
 
 ## Dependencies
 
