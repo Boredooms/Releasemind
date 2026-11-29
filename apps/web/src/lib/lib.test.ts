@@ -3,8 +3,6 @@ import { ApiError, createApiClient } from '@/lib/api'
 import { absoluteTime, humanize, maskTail, ms, pct, relativeTime } from '@/lib/format'
 import { slugify } from '@/lib/slug'
 import { MATRIX, ROLES } from '@/lib/roles'
-import { seriesFromDecisions } from '@/pages/Observatory'
-import type { Decision } from '@/lib/types'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -72,21 +70,5 @@ describe('roles reference matrix', () => {
     expect(row('approval:decide')).toEqual(['owner', 'admin', 'approver'])
     expect(row('release:kill')).not.toContain('release_manager')
     expect(ROLES).toHaveLength(6)
-  })
-})
-
-describe('seriesFromDecisions', () => {
-  const base = { release_id: 'r', release_name: 'n', stage_id: 's', window_start: '', sample_count: 1000, sufficient: true, telemetry_source: 'application', evaluator_version: 'v1', evaluated_at: '' }
-  const d = (end: string, result: Decision['result'], observed: number | null): Decision => ({
-    ...base, id: end, window_end: end, result,
-    checks: [{ name: 'payment_failure_rate', observed, threshold: 1.5, comparator: '<=', passed: observed == null ? null : observed <= 1.5 }],
-  })
-  it('keeps unknown windows as null, never zero', () => {
-    const s = seriesFromDecisions([d('2026-11-29T10:10:00Z', 'unknown', null), d('2026-11-29T10:00:00Z', 'pass', 0.8), d('2026-11-29T10:05:00Z', 'block', 2.4)], 'payment_failure_rate')
-    expect(s.map((p) => p.value)).toEqual([0.8, 2.4, null])
-  })
-  it('treats an unknown decision as unknown even if a stale observed value exists', () => {
-    const s = seriesFromDecisions([d('2026-11-29T10:00:00Z', 'unknown', 0.8)], 'payment_failure_rate')
-    expect(s[0].value).toBeNull()
   })
 })

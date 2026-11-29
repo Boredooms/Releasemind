@@ -1,15 +1,23 @@
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
+import { FlaskConical } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
 import { QueryBoundary } from '@/components/QueryBoundary'
-import { StatusBadge } from '@/components/status'
-import { EmptyState, ErrorState, LoadingState, NotConnected, UnknownState } from '@/components/states'
-import { TelemetryChart, type WindowPoint } from '@/components/TelemetryChart'
+import { DecisionBadge, StatusBadge } from '@/components/status'
+import { EmptyState, ErrorState, LoadingState, UnknownState } from '@/components/states'
+import { TelemetryChart } from '@/components/TelemetryChart'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, Td, Th, Tr } from '@/components/ui/table'
-import { relativeTime } from '@/lib/format'
-import { useDecisions, useRelease, useReleases } from '@/lib/queries'
-import type { Decision } from '@/lib/types'
+import { ApiError } from '@/lib/api'
+import { ms, pct, relativeTime } from '@/lib/format'
+import { useRelease, useReleases } from '@/lib/queries'
+import {
+  seriesFromWindows, stageLabel, useReleaseHealth, useReleaseTelemetry, useSynthetic, useSystemStatus,
+  type Range, type ReleaseHealth, type TelemetryWindow,
+} from '@/lib/telemetry'
 
 export function Observatory() {
   const q = useReleases()
@@ -17,7 +25,7 @@ export function Observatory() {
     <>
       <PageHeader title="Observatory" eyebrow="Operate" description="Telemetry evidence per release. Windows without enough data are shown as unknown." />
       <Card>
-        <QueryBoundary query={q} empty={<EmptyState title="No releases to observe" />}>
+        <QueryBoundary query={q} empty={<EmptyState title="No releases to observe">Create a release; its telemetry windows appear here once events arrive.</EmptyState>}>
           {(items) => (
             <Table>
               <thead><tr><Th>Release</Th><Th>Status</Th><Th>Verified exposure</Th><Th>Started</Th></tr></thead>
@@ -27,7 +35,7 @@ export function Observatory() {
                     <Td><Link className="font-medium hover:underline" to={`/app/observatory/${r.id}`}>{r.name}</Link></Td>
                     <Td><StatusBadge status={r.status} /></Td>
                     <Td className="tabular">{r.current_percentage == null ? '—' : `${r.current_percentage}%`}</Td>
-                    <Td className="text-text-muted">{relativeTime(r.started_at)}</Td>
+                    <Td className="text-text-muted">{r.started_at ? relativeTime(r.started_at) : 'not started'}</Td>
                   </Tr>
                 ))}
               </tbody>
@@ -39,70 +47,128 @@ export function Observatory() {
   )
 }
 
-/** Observed value of one named check in each stored decision, oldest first. Missing is null (unknown). */
-export function seriesFromDecisions(decisions: Decision[], check: string): WindowPoint[] {
-  return [...decisions]
-    .sort((a, b) => a.window_end.localeCompare(b.window_end))
-    .map((d) => {
-      const c = d.checks.find((x) => x.name === check)
-      const known = d.result !== 'unknown' && c?.observed != null
-      return {
-        t: new Date(d.window_end).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' }),
-        value: known ? (c!.observed as number) : null,
-        sufficient: d.sufficient,
-      }
-    })
+/** Labels where the evidence came from. Synthetic is called out loudly so it is never read as production. */
+export function SourceBadge({ source }: { source: string | null | undefined }) {
+  if (!source) return <Badge tone="unknown">no source</Badge>
+  if (source === 'synthetic') return <Badge tone="warning"><FlaskConical className="size-3.5" aria-hidden />synthetic</Badge>
+  return <Badge tone="neutral">{source}</Badge>
 }
 
-// Canonical fixture windows (docs/00-governance: healthy 0.8 % / 280 ms, regression 2.4 % / 620 ms, unknown gap).
-const FIXTURE_FAILURE: WindowPoint[] = [
-  { t: '10:00', value: 0.8 }, { t: '10:05', value: 0.8 }, { t: '10:10', value: null }, { t: '10:15', value: 2.4 }, { t: '10:20', value: 2.4 },
-]
-const FIXTURE_P95: WindowPoint[] = [
-  { t: '10:00', value: 280 }, { t: '10:05', value: 280 }, { t: '10:10', value: null }, { t: '10:15', value: 620 }, { t: '10:20', value: 620 },
-]
+export function HealthPanel({ h }: { h: ReleaseHealth }) {
+  const tone = h.health === 'healthy' ? 'success' : h.health === 'critical' ? 'danger' : 'unknown'
+  return (
+    <Card>
+      <CardBody>
+        <dl className="grid gap-5 sm:grid-cols-5">
+          <div><dt className="label-micro">Health</dt><dd className="mt-1"><Badge tone={tone} data-testid="health">{h.health}</Badge></dd></div>
+          <div><dt className="label-micro">Verified exposure</dt><dd className="mt-1 tabular">{h.exposure == null ? '—' : `${h.exposure}%`}</dd></div>
+          <div><dt className="label-micro">Checks passed</dt><dd className="mt-1 tabular">{h.checks_total ? `${h.checks_passed}/${h.checks_total}` : '—'}</dd></div>
+          <div><dt className="label-micro">Last window</dt><dd className="mt-1">{h.last_window_end ? relativeTime(h.last_window_end) : 'none yet'}{h.stale && <Badge tone="warning" className="ml-2">stale</Badge>}</dd></div>
+          <div><dt className="label-micro">Source</dt><dd className="mt-1"><SourceBadge source={h.source} /></dd></div>
+        </dl>
+        {h.health === 'unknown' && (
+          <p className="mt-4 text-small text-text-muted">
+            Unknown is not healthy. {h.stale ? 'The last decision is older than two windows.' : h.reason === 'no_decision_yet' ? 'No telemetry window has been evaluated for this stage yet.' : h.reason ? `Reason: ${h.reason.replace(/_/g, ' ')}.` : ''}
+          </p>
+        )}
+      </CardBody>
+    </Card>
+  )
+}
+
+function WindowsTable({ windows, stages }: { windows: TelemetryWindow[]; stages: { id: string; percentage: number }[] }) {
+  return (
+    <Table>
+      <thead>
+        <tr><Th>Window</Th><Th>Stage</Th><Th>Samples</Th><Th>Payment failure</Th><Th>Error rate</Th><Th>P95</Th><Th>Decision</Th><Th>Source</Th></tr>
+      </thead>
+      <tbody>
+        {[...windows].reverse().map((w) => (
+          <Tr key={`${w.stage_id}-${w.window_start}`} data-unknown={w.unknown || !w.sufficient || undefined}>
+            <Td className="tabular text-text-muted">{new Date(w.window_start).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}–{new Date(w.window_end).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' })}</Td>
+            <Td className="tabular">{stageLabel(w.stage_id, stages)}</Td>
+            <Td className="tabular">{w.count_total}{!w.sufficient && <span className="ml-1 text-small text-text-faint">(insufficient)</span>}</Td>
+            <Td className="tabular">{w.sufficient ? pct(w.payment_failure_rate, 2) : 'unknown'}</Td>
+            <Td className="tabular">{w.sufficient ? pct(w.error_rate, 2) : 'unknown'}</Td>
+            <Td className="tabular">{w.sufficient ? ms(w.p95_latency_ms) : 'unknown'}</Td>
+            <Td>{w.decision ? <DecisionBadge result={w.decision} /> : <span className="text-text-faint">not evaluated</span>}{w.reason && <p className="text-small text-text-faint">{w.reason.replace(/_/g, ' ')}</p>}</Td>
+            <Td><SourceBadge source={w.source} /></Td>
+          </Tr>
+        ))}
+      </tbody>
+    </Table>
+  )
+}
+
+/** Local environments only: drives the real ingest path with labelled synthetic events. */
+function SyntheticControls({ projectId, releaseId }: { projectId: string; releaseId: string }) {
+  const sys = useSystemStatus()
+  const gen = useSynthetic(projectId)
+  if (sys.data?.environment !== 'local') return null
+  const run = (profile: 'healthy' | 'regression') =>
+    gen.mutate({ release_id: releaseId, profile }, {
+      onSuccess: (r) => toast.success(`Sent ${r.accepted} synthetic events (${r.duplicates} duplicates, ${r.rejected} rejected)`),
+      onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not send synthetic telemetry'),
+    })
+  return (
+    <div className="flex items-center gap-2">
+      <Badge tone="warning">local only</Badge>
+      <Button size="sm" disabled={gen.isPending} onClick={() => run('healthy')}>Send healthy window</Button>
+      <Button size="sm" variant="danger" disabled={gen.isPending} onClick={() => run('regression')}>Send regression window</Button>
+    </div>
+  )
+}
+
+const RANGES: Range[] = ['stage', '30m', '1h', '6h', 'all']
 
 export function ObservatoryDetail() {
   const { releaseId = '' } = useParams()
-  const [params] = useSearchParams()
+  const [range, setRange] = useState<Range>('all')
   const release = useRelease(releaseId)
-  const decisions = useDecisions()
-  const fixture = import.meta.env.DEV && params.get('fixture') === '1'
-
-  if (release.isPending || decisions.isPending) return <LoadingState rows={5} />
+  const tel = useReleaseTelemetry(releaseId, range)
+  const health = useReleaseHealth(releaseId)
+  if (release.isPending) return <LoadingState rows={5} />
   if (release.isError) return <ErrorState error={release.error} onRetry={() => release.refetch()} />
-  if (decisions.isError) return <ErrorState error={decisions.error} onRetry={() => decisions.refetch()} />
-
-  const mine = decisions.data.filter((d) => d.release_id === releaseId)
-  const failure = fixture ? FIXTURE_FAILURE : seriesFromDecisions(mine, 'payment_failure_rate')
-  const p95 = fixture ? FIXTURE_P95 : seriesFromDecisions(mine, 'p95_latency')
-  const limitFailure = Number(release.data.policy_snapshot.max_payment_failure_rate)
-  const limitP95 = Number(release.data.policy_snapshot.max_p95_latency_ms)
-
+  const r = release.data
+  const th = tel.data?.thresholds
+  const ws = tel.data?.window_seconds ?? r.window_seconds
+  const windows = tel.data?.windows ?? []
   return (
     <>
       <PageHeader
-        title={release.data.name}
+        title={r.name}
         eyebrow="Observatory"
         description="Each point is one closed telemetry window. Hatched bands are unknown windows, not zero."
-        actions={fixture ? <Badge tone="warning">Fixture data, development only</Badge> : <StatusBadge status={release.data.status} />}
+        actions={<><SyntheticControls projectId={r.project_id} releaseId={r.id} /><StatusBadge status={r.status} /></>}
       />
-      {failure.length === 0 ? (
-        <Card>
-          <UnknownState title="No closed windows yet">
-            This release has no evaluated telemetry window. Ingest and window aggregation arrive with the telemetry engine.
-          </UnknownState>
-        </Card>
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card><CardBody><TelemetryChart title="Payment failure rate" unit="%" points={failure} threshold={limitFailure} /></CardBody></Card>
-          <Card><CardBody><TelemetryChart title="P95 latency" unit=" ms" points={p95} threshold={limitP95} /></CardBody></Card>
+      <div className="space-y-4">
+        {health.isPending ? <LoadingState rows={1} /> : health.isError ? <ErrorState error={health.error} onRetry={() => health.refetch()} /> : <HealthPanel h={health.data} />}
+        <div className="flex items-center gap-2" role="group" aria-label="Time range">
+          {RANGES.map((x) => (
+            <Button key={x} size="sm" variant={x === range ? 'primary' : 'ghost'} aria-pressed={x === range} onClick={() => setRange(x)}>{x === 'stage' ? 'Current stage' : x}</Button>
+          ))}
+          <span className="ml-auto text-small text-text-faint">Window {ws} s · thresholds frozen at release start</span>
         </div>
-      )}
-      <Card className="mt-4">
-        <CardHeader><CardTitle>Raw event stream</CardTitle></CardHeader>
-        <NotConnected capability="Event explorer" milestone="M4" endpoint="GET /api/v1/releases/{id}/telemetry" />
-      </Card>
+        {tel.isPending ? <LoadingState rows={4} /> : tel.isError ? <ErrorState error={tel.error} onRetry={() => tel.refetch()} /> : windows.length === 0 ? (
+          <Card>
+            <UnknownState title="No closed windows yet">
+              No telemetry window has closed for this release in this range. Send events with a project API key; a window closes every {ws} s.
+            </UnknownState>
+          </Card>
+        ) : (
+          <>
+            <div className="grid gap-4 lg:grid-cols-3">
+              <Card><CardBody><TelemetryChart title="Payment failure rate" unit="%" points={seriesFromWindows(windows, 'payment_failure_rate', ws)} threshold={th?.max_payment_failure_rate} /></CardBody></Card>
+              <Card><CardBody><TelemetryChart title="Error rate" unit="%" points={seriesFromWindows(windows, 'error_rate', ws)} threshold={th?.max_error_rate} /></CardBody></Card>
+              <Card><CardBody><TelemetryChart title="P95 latency" unit=" ms" points={seriesFromWindows(windows, 'p95_latency_ms', ws)} threshold={th?.max_p95_latency_ms} /></CardBody></Card>
+            </div>
+            <Card>
+              <CardHeader><CardTitle>Windows and decisions</CardTitle></CardHeader>
+              <WindowsTable windows={windows} stages={r.stages} />
+            </Card>
+          </>
+        )}
+      </div>
     </>
   )
 }
