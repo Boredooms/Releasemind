@@ -41,6 +41,8 @@ Staging and production (values never documented here).
 | `FLAGSMITH_API_URL` | orchestrator | yes (default `https://api.flagsmith.com`) |
 | `FLAGSMITH_EDGE_URL` | orchestrator | yes (default `https://edge.api.flagsmith.com`) |
 | `FLAGSMITH_ORGANIZATION_TOKEN` | orchestrator | yes (demo project) |
+| `TELEMETRY_IDENTITY_SALT` | telemetry-engine | yes (32+ random chars; pepper for identity hashes) |
+| `TELEMETRY_BIND` | telemetry-engine | no (default `0.0.0.0:8083`, or `PORT`) |
 | `FLAGSMITH_ENVIRONMENT_KEY` | orchestrator | no (client-side evaluation key) |
 | `ENCRYPTION_KEY_VERSION` | control-plane, orchestrator | no (default `1`) |
 | `CONTROL_PLANE_BIND` | control-plane | no (default `0.0.0.0:8080`, or `PORT`) |

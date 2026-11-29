@@ -5,11 +5,33 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[lib]
+name = "telemetry_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "telemetry-engine"
+path = "src/main.rs"
+
 [dependencies]
 releasemind-config = { path = "../../crates/config" }
 releasemind-observability = { path = "../../crates/observability" }
 releasemind-persistence = { path = "../../crates/persistence" }
 releasemind-api = { path = "../../crates/api" }
+releasemind-application = { path = "../../crates/application" }
 tokio.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
+axum.workspace = true
+tower-http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+sqlx.workspace = true
+
+[dev-dependencies]
+tower = { workspace = true, features = ["util"] }
+http-body-util = "0.1"
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+releasemind-domain = { path = "../../crates/domain" }

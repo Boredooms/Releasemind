@@ -9,3 +9,12 @@ license.workspace = true
 name = "application"
 
 [dependencies]
+redis.workspace = true
+tokio = { workspace = true, features = ["time"] }
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+uuid.workspace = true
+dotenvy.workspace = true

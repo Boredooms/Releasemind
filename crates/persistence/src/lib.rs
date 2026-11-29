@@ -9,6 +9,7 @@ pub mod projects;
 pub mod queries;
 pub mod releases;
 pub mod rollout;
+pub mod telemetry;
 pub mod tenant;
 
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};

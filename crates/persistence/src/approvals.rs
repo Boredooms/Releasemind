@@ -16,16 +16,29 @@ pub async fn request_stage_approval(
     release_id: Uuid,
     now: DateTime<Utc>,
 ) -> RepoResult<Value> {
+    let mut tx = begin(pool, scope).await?;
+    let out = request_stage_approval_tx(&mut tx, scope, release_id, now).await?;
+    tx.commit().await?;
+    Ok(out)
+}
+
+/// Same as [`request_stage_approval`] inside the caller's transaction (used by the window closer so the
+/// decision and the approval request commit together).
+pub async fn request_stage_approval_tx(
+    tx: &mut crate::tenant::Tx,
+    scope: OrganizationScope,
+    release_id: Uuid,
+    now: DateTime<Utc>,
+) -> RepoResult<Value> {
     let actor = Actor::System {
         label: "orchestrator",
     };
-    let mut tx = begin(pool, scope).await?;
     let rel = crate::q(
         "SELECT created_by, current_stage_id, current_percentage, policy_snapshot FROM releases \
          WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(release_id)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut **tx)
     .await?
     .ok_or(RepoError::NotFound)?;
     let current_stage: Uuid = rel
@@ -48,7 +61,7 @@ pub async fn request_stage_approval(
     )
     .bind(release_id)
     .bind(current_stage)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut **tx)
     .await?;
     let decision = match decision {
         Some(d) if d.get::<String, _>("result") == "pass" => d,
@@ -60,14 +73,14 @@ pub async fn request_stage_approval(
         "SELECT id, percentage FROM rollout_stages WHERE release_id = $1 AND status = 'pending' ORDER BY position LIMIT 1",
     )
     .bind(release_id)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut **tx)
     .await?
     .ok_or(RepoError::Precondition("release.no_next_stage"))?;
     let next_id: Uuid = next.get("id");
     let to_pct: i16 = next.get("percentage");
 
     apply_command_tx(
-        &mut tx,
+        tx,
         scope,
         release_id,
         Command::StageEligibleApprovalRequired,
@@ -77,7 +90,7 @@ pub async fn request_stage_approval(
     .await?;
     crate::q("UPDATE rollout_stages SET status = 'awaiting_approval' WHERE id = $1")
         .bind(next_id)
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await?;
 
     let approval_id = Uuid::now_v7();
@@ -96,11 +109,11 @@ pub async fn request_stage_approval(
     .bind(now)
     .bind(now + Duration::seconds(ttl))
     .bind(decision_id)
-    .execute(&mut *tx)
+    .execute(&mut **tx)
     .await?;
     let corr = Uuid::now_v7();
     enqueue_outbox(
-        &mut tx,
+        tx,
         scope.id(),
         OutboxEvent {
             event_type: "approval.requested",
@@ -111,7 +124,6 @@ pub async fn request_stage_approval(
         },
     )
     .await?;
-    tx.commit().await?;
     Ok(
         json!({ "approval_id": approval_id, "release_id": release_id, "from_percentage": from_pct, "to_percentage": to_pct }),
     )
@@ -307,4 +319,18 @@ pub async fn expire_due_approvals(
     }
     tx.commit().await?;
     Ok(due.len())
+}
+
+/// Cross-tenant: which organisations have approvals past their TTL (SECURITY DEFINER lookup).
+pub async fn orgs_with_expired_approvals(
+    pool: &PgPool,
+    now: DateTime<Utc>,
+) -> RepoResult<Vec<Uuid>> {
+    let mut tx = crate::tenant::begin_unscoped(pool).await?;
+    let rows = crate::q("SELECT organization_id FROM orgs_with_expired_approvals($1)")
+        .bind(now)
+        .fetch_all(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(rows.into_iter().map(|r| r.get("organization_id")).collect())
 }

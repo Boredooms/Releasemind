@@ -208,6 +208,62 @@ impl OrchestratorConfig {
         Self::from_lookup(&process_env)
     }
 }
+/// Telemetry-engine settings: common + identity hashing salt + limits.
+#[derive(Debug, Clone)]
+pub struct TelemetryConfig {
+    pub common: CommonConfig,
+    /// Organisation-independent pepper mixed into identity hashes. Never logged.
+    pub identity_salt: Secret,
+    pub ingest_rate_limit_per_min: u32,
+    pub max_batch_events: usize,
+    pub allowed_origins: Vec<String>,
+}
+
+impl TelemetryConfig {
+    pub fn from_lookup(get: Lookup<'_>) -> Result<Self, ConfigError> {
+        let num = |name: &'static str, default: u64| -> Result<u64, ConfigError> {
+            match get(name) {
+                Some(v) => v.parse().map_err(|_| ConfigError::Invalid(name)),
+                None => Ok(default),
+            }
+        };
+        let salt = required_secret(get, "TELEMETRY_IDENTITY_SALT")?;
+        if salt.expose().len() < 16 {
+            return Err(ConfigError::Invalid("TELEMETRY_IDENTITY_SALT"));
+        }
+        Ok(Self {
+            common: CommonConfig::from_lookup(get, "telemetry-engine", "TELEMETRY_BIND", 8083)?,
+            identity_salt: salt,
+            ingest_rate_limit_per_min: num("TELEMETRY_INGEST_RATE_LIMIT", 600)? as u32,
+            max_batch_events: num("TELEMETRY_MAX_BATCH_EVENTS", 500)? as usize,
+            allowed_origins: Vec::new(),
+        })
+    }
+
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from_lookup(&process_env)
+    }
+}
+/// Maintenance-worker settings: common + heartbeat.
+#[derive(Debug, Clone)]
+pub struct MaintenanceConfig {
+    pub common: CommonConfig,
+    pub heartbeat_url: Option<String>,
+}
+
+impl MaintenanceConfig {
+    pub fn from_lookup(get: Lookup<'_>) -> Result<Self, ConfigError> {
+        Ok(Self {
+            common: CommonConfig::from_lookup(get, "maintenance-worker", "MAINTENANCE_BIND", 8084)?,
+            heartbeat_url: get("BETTERSTACK_HEARTBEAT_MAINTENANCE_URL")
+                .filter(|v| !v.trim().is_empty()),
+        })
+    }
+
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from_lookup(&process_env)
+    }
+}
 /// Browser origins allowed by CORS and accepted as Clerk zp.
 fn allowed_origins(get: Lookup<'_>, app_base_url: &str) -> Vec<String> {
     let mut v: Vec<String> = match get("CLERK_ALLOWED_ORIGINS") {
@@ -339,6 +395,31 @@ mod tests {
         assert_eq!(
             OrchestratorConfig::from_lookup(&|k| m.get(k).cloned()).unwrap_err(),
             ConfigError::Missing("FLAGSMITH_ORGANIZATION_TOKEN")
+        );
+    }
+
+    #[test]
+    fn telemetry_config_defaults_and_redaction() {
+        let mut m = env();
+        m.insert(
+            "TELEMETRY_IDENTITY_SALT",
+            "super-secret-salt-0123456789".into(),
+        );
+        let cfg = TelemetryConfig::from_lookup(&|k| m.get(k).cloned()).unwrap();
+        assert_eq!(
+            (cfg.ingest_rate_limit_per_min, cfg.max_batch_events),
+            (600, 500)
+        );
+        assert!(!format!("{cfg:?}").contains("super-secret-salt"));
+        m.insert("TELEMETRY_IDENTITY_SALT", "short".into());
+        assert_eq!(
+            TelemetryConfig::from_lookup(&|k| m.get(k).cloned()).unwrap_err(),
+            ConfigError::Invalid("TELEMETRY_IDENTITY_SALT")
+        );
+        m.remove("TELEMETRY_IDENTITY_SALT");
+        assert_eq!(
+            TelemetryConfig::from_lookup(&|k| m.get(k).cloned()).unwrap_err(),
+            ConfigError::Missing("TELEMETRY_IDENTITY_SALT")
         );
     }
 
