@@ -139,6 +139,15 @@ pub struct ControlPlaneConfig {
     pub app_base_url: String,
     pub clerk_secret_key: Option<Secret>,
     pub allowed_origins: Vec<String>,
+    /// AI insights are enabled only when NVIDIA_API_KEY is set. Absent means the endpoint reports it, never a stub.
+    pub nvidia: Option<NvidiaSettings>,
+}
+
+#[derive(Debug, Clone)]
+pub struct NvidiaSettings {
+    pub api_url: String,
+    pub api_key: Secret,
+    pub model: String,
 }
 
 impl ControlPlaneConfig {
@@ -170,6 +179,15 @@ impl ControlPlaneConfig {
                 .filter(|v| !v.trim().is_empty())
                 .map(Secret::new),
             allowed_origins: allowed_origins(get, &app_base_url),
+            nvidia: get("NVIDIA_API_KEY")
+                .filter(|v| !v.trim().is_empty())
+                .map(|k| NvidiaSettings {
+                    api_url: get("NVIDIA_API_URL")
+                        .unwrap_or_else(|| "https://integrate.api.nvidia.com/v1".into()),
+                    api_key: Secret::new(k),
+                    model: get("NVIDIA_MODEL")
+                        .unwrap_or_else(|| "nvidia/nemotron-3.5-lightning-30b-a3b".into()),
+                }),
         })
     }
 

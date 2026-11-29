@@ -1,5 +1,6 @@
 //! PostgreSQL access. M0 provides pooling and a liveness ping.
 
+pub mod ai;
 pub mod approvals;
 pub mod audit;
 pub mod error;

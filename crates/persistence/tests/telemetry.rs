@@ -523,22 +523,62 @@ async fn closing_the_same_window_twice_has_one_effect() {
     );
 }
 
-#[tokio::test]
-async fn auto_advance_authorises_the_next_stage_without_asking_for_approval() {
-    let w = world(Some("payment.failed")).await;
-    let policy = PolicySnapshot {
+/// Simulates the passage of time: the stage's next window is rewound so it is due now, and returns it.
+async fn next_window(w: &World, release: Uuid, stage: Uuid) -> telemetry::DueWindow {
+    let start = micros(Utc::now() - Duration::seconds(290));
+    let close = micros(Utc::now() - Duration::seconds(1));
+    sqlx::query(
+        "UPDATE rollout_stages SET window_started_at = $2, window_closes_at = $3 WHERE id = $1",
+    )
+    .bind(stage)
+    .bind(start)
+    .bind(close)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    due(w, release, stage, start, close)
+}
+
+fn auto_policy() -> PolicySnapshot {
+    PolicySnapshot {
         auto_advance: true,
         approval_required_for_every_stage: false,
         ..PolicySnapshot::default()
-    };
-    let (id, stage, s, c) = active_release(&w, policy).await;
+    }
+}
+
+#[tokio::test]
+async fn auto_advance_needs_two_consecutive_passing_windows_and_never_asks_for_approval() {
+    let w = world(Some("payment.failed")).await;
+    let (id, stage, s, c) = active_release(&w, auto_policy()).await;
     send(&w, batch(id, 8, 280, "application")).await;
-    let out = closed(
+    let first = closed(
         telemetry::close_window(&w.pool, &due(&w, id, stage, s, c), NOT_PROD, Utc::now())
             .await
             .unwrap(),
     );
-    assert_eq!(out.2, "auto_advanced");
+    assert_eq!(
+        first,
+        (
+            "pass".into(),
+            "all_checks_passed".into(),
+            "pass_streak_building"
+        ),
+        "one pass is not enough"
+    );
+    assert_eq!(
+        get_release(&w.pool, w.scope, id).await.unwrap()["stages"][1]["status"],
+        "pending"
+    );
+
+    let d2 = next_window(&w, id, stage).await;
+    send(&w, batch(id, 8, 280, "application")).await;
+    let second = closed(
+        telemetry::close_window(&w.pool, &d2, NOT_PROD, Utc::now())
+            .await
+            .unwrap(),
+    );
+    assert_eq!(second.2, "auto_advanced");
     let r = get_release(&w.pool, w.scope, id).await.unwrap();
     assert_eq!(
         (
@@ -557,35 +597,121 @@ async fn auto_advance_authorises_the_next_stage_without_asking_for_approval() {
         .await,
         0
     );
-    assert_eq!(count(&w.pool, "SELECT count(*) AS c FROM outbox_events WHERE aggregate_id = $1 AND event_type = 'rollout.stage.authorized'", id).await, 2); // start + auto-advance
-                                                                                                                                                            // an unknown window never auto-advances
-    let w2 = world(Some("payment.failed")).await;
-    let (id2, stage2, s2, c2) = active_release(
-        &w2,
-        PolicySnapshot {
-            auto_advance: true,
-            approval_required_for_every_stage: false,
-            ..PolicySnapshot::default()
-        },
-    )
-    .await;
-    let out2 = closed(
-        telemetry::close_window(
-            &w2.pool,
-            &due(&w2, id2, stage2, s2, c2),
-            NOT_PROD,
-            Utc::now(),
-        )
-        .await
-        .unwrap(),
-    );
-    assert_eq!(out2.2, "recorded");
+    assert_eq!(count(&w.pool, "SELECT count(*) AS c FROM outbox_events WHERE aggregate_id = $1 AND event_type = 'rollout.stage.authorized'", id).await, 2, "start + auto-advance");
+}
+
+#[tokio::test]
+async fn an_unknown_window_resets_the_pass_streak() {
+    let w = world(Some("payment.failed")).await;
+    let (id, stage, s, c) = active_release(&w, auto_policy()).await;
+    send(&w, batch(id, 8, 280, "application")).await;
     assert_eq!(
-        get_release(&w2.pool, w2.scope, id2).await.unwrap()["stages"][1]["status"],
+        closed(
+            telemetry::close_window(&w.pool, &due(&w, id, stage, s, c), NOT_PROD, Utc::now())
+                .await
+                .unwrap()
+        )
+        .2,
+        "pass_streak_building"
+    );
+    // an empty window: unknown, which breaks the run
+    let d2 = next_window(&w, id, stage).await;
+    sqlx::query("DELETE FROM telemetry_events WHERE release_id = $1")
+        .bind(id)
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        closed(
+            telemetry::close_window(&w.pool, &d2, NOT_PROD, Utc::now())
+                .await
+                .unwrap()
+        )
+        .0,
+        "unknown"
+    );
+    // the next pass starts a new streak of one
+    let d3 = next_window(&w, id, stage).await;
+    send(&w, batch(id, 8, 280, "application")).await;
+    assert_eq!(
+        closed(
+            telemetry::close_window(&w.pool, &d3, NOT_PROD, Utc::now())
+                .await
+                .unwrap()
+        )
+        .2,
+        "pass_streak_building"
+    );
+    assert_eq!(
+        get_release(&w.pool, w.scope, id).await.unwrap()["stages"][1]["status"],
         "pending"
+    );
+    // and only a second consecutive pass advances
+    let d4 = next_window(&w, id, stage).await;
+    send(&w, batch(id, 8, 280, "application")).await;
+    assert_eq!(
+        closed(
+            telemetry::close_window(&w.pool, &d4, NOT_PROD, Utc::now())
+                .await
+                .unwrap()
+        )
+        .2,
+        "auto_advanced"
     );
 }
 
+#[tokio::test]
+async fn a_single_failing_window_blocks_even_in_the_middle_of_a_streak() {
+    let w = world(Some("payment.failed")).await;
+    let (id, stage, s, c) = active_release(&w, auto_policy()).await;
+    send(&w, batch(id, 8, 280, "application")).await;
+    assert_eq!(
+        closed(
+            telemetry::close_window(&w.pool, &due(&w, id, stage, s, c), NOT_PROD, Utc::now())
+                .await
+                .unwrap()
+        )
+        .2,
+        "pass_streak_building"
+    );
+    let d2 = next_window(&w, id, stage).await;
+    send(&w, batch(id, 24, 620, "application")).await;
+    let out = closed(
+        telemetry::close_window(&w.pool, &d2, NOT_PROD, Utc::now())
+            .await
+            .unwrap(),
+    );
+    assert_eq!((out.0.as_str(), out.2), ("block", "paused"));
+    assert_eq!(
+        get_release(&w.pool, w.scope, id).await.unwrap()["status"],
+        "paused"
+    );
+    assert_eq!(
+        count(
+            &w.pool,
+            "SELECT count(*) AS c FROM incidents WHERE release_id = $1",
+            id
+        )
+        .await,
+        1
+    );
+}
+
+#[tokio::test]
+async fn an_unknown_window_never_auto_advances() {
+    let w = world(Some("payment.failed")).await;
+    let (id, stage, s, c) = active_release(&w, auto_policy()).await;
+    let out = closed(
+        telemetry::close_window(&w.pool, &due(&w, id, stage, s, c), NOT_PROD, Utc::now())
+            .await
+            .unwrap(),
+    );
+    assert_eq!(out.2, "recorded");
+    assert_eq!(
+        get_release(&w.pool, w.scope, id).await.unwrap()["stages"][1]["status"],
+        "pending"
+    );
+}
 #[tokio::test]
 async fn due_windows_lists_only_active_stages_past_their_boundary() {
     let w = world(Some("payment.failed")).await;

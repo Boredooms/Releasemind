@@ -55,6 +55,9 @@ Unresolved product/technical questions.
 
 **Question:** standalone status page vs in-app status only? **Status:** in-app only in v1.
 
+## Q-11 — Hysteresis and window start
+**Question:** the specification defines no hysteresis for automatic advance, and does not say when a stage's first telemetry window opens. **Options:** advance on one pass; require N consecutive passes; time-based dwell. **Recommendation / decision:** N = 2 consecutive passing windows; a block pauses immediately; an unknown resets the streak; the first window opens when the stage is activated (provider read-back matched). **Impact:** auto-advance is at least one window slower. **Owner:** release domain. **Label:** non-blocking. **Status:** Decided — [ADR-021](../adr/adr-021-pass-streak-hysteresis.md).
+
 ## Format for new questions
 
 `Q-nn — title` / options / recommendation / impact / status. Close by moving the decision into an ADR or the relevant document and marking it decided with a link.

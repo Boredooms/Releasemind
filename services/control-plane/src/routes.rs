@@ -50,6 +50,11 @@ pub fn router(state: Arc<AppState>, allowed_origins: &[String]) -> Router {
         .route("/releases/{id}", get(get_release))
         .route("/releases/{id}/timeline", get(timeline))
         .route(
+            "/releases/{id}/insights",
+            post(crate::insights::release_insight),
+        )
+        .route("/ai/usage", get(crate::insights::usage_overview))
+        .route(
             "/releases/{id}/analyze",
             post(|s, t, p, b| command(s, t, p, b, Command::Analyze, StatusCode::ACCEPTED)),
         )

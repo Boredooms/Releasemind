@@ -20,6 +20,9 @@ use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
+/// Consecutive passing windows required before a stage auto-advances (docs/adr/adr-021-pass-streak-hysteresis.md).
+pub const PASS_STREAK_REQUIRED: usize = 2;
+
 const SYSTEM: Actor = Actor::System {
     label: "telemetry-engine",
 };
@@ -734,19 +737,27 @@ pub async fn close_window(
                     .await?;
                 if let Some(next) = next {
                     if policy.auto_advance && !policy.approval_required_for_every_stage {
-                        // Auto-advance: the current stage is only `active` because its provider read-back matched, and this pass
-                        // decision is fresh. The orchestrator still verifies the next stage before it becomes active.
-                        let next_id: Uuid = next.get("id");
-                        crate::q("UPDATE rollout_stages SET status = 'authorized' WHERE id = $1")
+                        // Hysteresis (ADR-021): auto-advance needs PASS_STREAK_REQUIRED consecutive passing windows for this
+                        // stage. Any block or unknown window in between resets the streak.
+                        let streak = pass_streak(&mut tx, due.release_id, due.stage_id).await?;
+                        if streak < PASS_STREAK_REQUIRED {
+                            action = "pass_streak_building";
+                        } else {
+                            // Auto-advance: the current stage is only `active` because its provider read-back matched, and this pass
+                            // decision is fresh. The orchestrator still verifies the next stage before it becomes active.
+                            let next_id: Uuid = next.get("id");
+                            crate::q(
+                                "UPDATE rollout_stages SET status = 'authorized' WHERE id = $1",
+                            )
                             .bind(next_id)
                             .execute(&mut *tx)
                             .await?;
-                        crate::q("UPDATE releases SET target_percentage = $2, version = version + 1 WHERE id = $1")
+                            crate::q("UPDATE releases SET target_percentage = $2, version = version + 1 WHERE id = $1")
                             .bind(due.release_id)
                             .bind(next.get::<i16, _>("percentage"))
                             .execute(&mut *tx)
                             .await?;
-                        write_audit(
+                            write_audit(
                             &mut tx,
                             scope.id(),
                             AuditEntry {
@@ -763,7 +774,7 @@ pub async fn close_window(
                             },
                         )
                         .await?;
-                        enqueue_outbox(
+                            enqueue_outbox(
                             &mut tx,
                             scope.id(),
                             OutboxEvent {
@@ -775,7 +786,8 @@ pub async fn close_window(
                             },
                         )
                         .await?;
-                        action = "auto_advanced";
+                            action = "auto_advanced";
+                        }
                     } else {
                         request_stage_approval_tx(&mut tx, scope, due.release_id, now).await?;
                         action = "approval_requested";
@@ -797,4 +809,21 @@ pub async fn close_window(
 /// Evidence source check used by the API: windows are labelled, and production decisions ignore anything but `application`.
 pub fn source_label(s: Source) -> &'static str {
     s.as_str()
+}
+
+/// Length of the run of `pass` decisions ending at the most recent window of this stage.
+async fn pass_streak(
+    tx: &mut crate::tenant::Tx,
+    release_id: Uuid,
+    stage_id: Uuid,
+) -> RepoResult<usize> {
+    let rows = crate::q("SELECT result FROM release_decisions WHERE release_id = $1 AND stage_id = $2 ORDER BY window_end DESC LIMIT 10")
+        .bind(release_id)
+        .bind(stage_id)
+        .fetch_all(&mut **tx)
+        .await?;
+    Ok(rows
+        .iter()
+        .take_while(|r| r.get::<String, _>("result") == "pass")
+        .count())
 }

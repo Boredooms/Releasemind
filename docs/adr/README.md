@@ -32,6 +32,7 @@ All architectural decisions.
 | [ADR-018](adr-018-approval-and-rollback-policies.md) | Approval and rollback | Bound, expiring approvals; verified rollback target | Accepted |
 | [ADR-019](adr-019-synthetic-telemetry-strategy.md) | Synthetic telemetry | Labelled, refused in production decisions | Accepted |
 | [ADR-020](adr-020-ai-analysis-boundaries.md) | AI analysis boundaries | Advisory only, never authoritative | Accepted |
+| [ADR-021](adr-021-pass-streak-hysteresis.md) | Pass-streak hysteresis | 2 consecutive passes before auto-advance; unknown resets | Accepted |
 
 ## Template
 

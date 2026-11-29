@@ -20,6 +20,7 @@ releasemind-persistence = { path = "../../crates/persistence" }
 releasemind-api = { path = "../../crates/api" }
 releasemind-auth = { path = "../../crates/auth" }
 releasemind-domain = { path = "../../crates/domain" }
+releasemind-integrations = { path = "../../crates/integrations" }
 tokio.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
@@ -36,3 +37,5 @@ tower = { workspace = true, features = ["util"] }
 jsonwebtoken.workspace = true
 http-body-util = "0.1"
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+dotenvy.workspace = true
+uuid.workspace = true

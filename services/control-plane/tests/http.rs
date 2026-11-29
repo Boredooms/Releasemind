@@ -31,6 +31,7 @@ async fn app() -> axum::Router {
         pool,
         verifier,
         clerk_secret: None,
+        ai: None,
         http: reqwest::Client::new(),
     });
     router(state, &["http://localhost:5173".to_string()])

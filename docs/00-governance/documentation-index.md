@@ -453,10 +453,11 @@ Architecture decision records 001-020.
 | [`adr/adr-018-approval-and-rollback-policies.md`](../adr/adr-018-approval-and-rollback-policies.md) | ADR-018: Stage-gated approvals and verification-bound rollback |
 | [`adr/adr-019-synthetic-telemetry-strategy.md`](../adr/adr-019-synthetic-telemetry-strategy.md) | ADR-019: Labelled synthetic telemetry for demonstration and testing |
 | [`adr/adr-020-ai-analysis-boundaries.md`](../adr/adr-020-ai-analysis-boundaries.md) | ADR-020: AI-assisted analysis is advisory, never authoritative |
+| [`adr/adr-021-pass-streak-hysteresis.md`](../adr/adr-021-pass-streak-hysteresis.md) | ADR-021: Pass-streak hysteresis for automatic stage advance |
 
 ## Totals
 
-314 Markdown documents are indexed above.
+315 Markdown documents are indexed above.
 
 ## Dependencies
 

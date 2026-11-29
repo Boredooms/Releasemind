@@ -16,6 +16,8 @@ pub struct AppState {
     pub verifier: ClerkVerifier,
     pub clerk_secret: Option<Secret>,
     pub http: reqwest::Client,
+    /// None when NVIDIA_API_KEY is not configured.
+    pub ai: Option<integrations::nvidia::NvidiaClient>,
 }
 
 impl AppState {
@@ -28,6 +30,15 @@ impl AppState {
                 cfg.allowed_origins.clone(),
             ),
             clerk_secret: cfg.clerk_secret_key.clone(),
+            ai: cfg.nvidia.as_ref().and_then(|n| {
+                integrations::nvidia::NvidiaClient::new(integrations::nvidia::NvidiaConfig {
+                    api_url: n.api_url.clone(),
+                    api_key: n.api_key.expose().to_string(),
+                    model: n.model.clone(),
+                    timeout: std::time::Duration::from_secs(60),
+                })
+                .ok()
+            }),
             http: reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(5))
                 .build()
