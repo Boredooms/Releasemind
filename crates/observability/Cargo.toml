@@ -15,6 +15,9 @@ opentelemetry.workspace = true
 opentelemetry_sdk.workspace = true
 opentelemetry-otlp.workspace = true
 opentelemetry-appender-tracing.workspace = true
+# Two rustls crypto providers end up compiled in (ring from the existing stack, aws-lc-rs via the OTLP
+# exporter's reqwest 0.13). rustls then refuses to pick one, so init installs ring explicitly.
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 
 [dev-dependencies]
 dotenvy.workspace = true

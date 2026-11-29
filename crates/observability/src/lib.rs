@@ -68,8 +68,15 @@ fn otlp_provider(
         .build())
 }
 
-/// Installs the global subscriber. Safe to call once per process.
+/// Selects ring as the process-wide rustls provider. Without it, any TLS connection (hosted Postgres,
+/// rediss://, HTTPS) panics because more than one provider is compiled in. Idempotent.
+pub fn install_crypto_provider() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
+/// Installs the TLS provider and the global subscriber. Safe to call once per process.
 pub fn init(service: &'static str) {
+    install_crypto_provider();
     let filter =
         || EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,sqlx=warn"));
     let stdout = fmt::layer()
@@ -130,6 +137,12 @@ pub fn shutdown() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_single_crypto_provider_is_installed() {
+        install_crypto_provider();
+        install_crypto_provider();
+        assert!(rustls::crypto::CryptoProvider::get_default().is_some());
+    }
     #[test]
     fn export_needs_both_endpoint_and_token() {
         assert_eq!(export_target(None, Some("t")), Export::StdoutOnly);

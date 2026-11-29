@@ -1,0 +1,27 @@
+   Compiling hyper-rustls v0.27.10
+   Compiling futures-executor v0.3.34
+   Compiling sqlx-core v0.8.6
+   Compiling opentelemetry-appender-tracing v0.33.1
+   Compiling opentelemetry_sdk v0.33.1
+   Compiling futures v0.3.34
+   Compiling reqwest v0.12.28
+   Compiling reqwest v0.13.5
+   Compiling redis v0.27.6
+   Compiling opentelemetry-proto v0.33.1
+   Compiling releasemind-integrations v0.1.0 (C:\releasemind\crates\integrations)
+   Compiling releasemind-auth v0.1.0 (C:\releasemind\crates\auth)
+   Compiling opentelemetry-http v0.33.1
+   Compiling sqlx-postgres v0.8.6
+   Compiling opentelemetry-otlp v0.33.1
+   Compiling releasemind-observability v0.1.0 (C:\releasemind\crates\observability)
+   Compiling releasemind-application v0.1.0 (C:\releasemind\crates\application)
+   Compiling sqlx-macros-core v0.8.6
+   Compiling sqlx-macros v0.8.6
+   Compiling sqlx v0.8.6
+   Compiling releasemind-persistence v0.1.0 (C:\releasemind\crates\persistence)
+   Compiling releasemind-api v0.1.0 (C:\releasemind\crates\api)
+   Compiling maintenance-worker v0.1.0 (C:\releasemind\services\maintenance-worker)
+   Compiling release-orchestrator v0.1.0 (C:\releasemind\services\release-orchestrator)
+   Compiling control-plane v0.1.0 (C:\releasemind\services\control-plane)
+   Compiling telemetry-engine v0.1.0 (C:\releasemind\services\telemetry-engine)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 15s
