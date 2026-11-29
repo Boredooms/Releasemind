@@ -1,30 +1,363 @@
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/jetbrains-mono';
-@import './styles/tokens.css';
+/*
+  ReleaseMind design tokens. One theme: pure black, monochrome, white ink.
+  Colour carries state only (pass / warning / block); everything else is a neutral ramp.
+  Shadcn/SmoothUI semantic names (--background, --primary, …) are the source of truth; the legacy
+  --rm-* names map onto them so older screens follow the same system.
+*/
+@import '@fontsource-variable/geist' layer(base);
+@import '@fontsource-variable/geist-mono' layer(base);
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@custom-variant dark (&:is(.dark *));
 
-@layer base {
-  html { color-scheme: dark; }
-  body {
-    @apply bg-bg-base text-text font-sans text-body antialiased;
-    font-feature-settings: 'cv11', 'ss01';
-  }
-  *, *::before, *::after { @apply border-border; }
-  ::selection { background: var(--rm-border-strong); }
-  :focus-visible { outline: 2px solid var(--rm-accent); outline-offset: 2px; border-radius: 4px; }
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-thumb { background: var(--rm-border-strong); border-radius: 999px; border: 2px solid var(--rm-bg-base); }
-  ::-webkit-scrollbar-track { background: transparent; }
+:root {
+  /* Neutral ramp (OKLCH, chroma 0). */
+  --background: oklch(0 0 0);
+  --background-subtle: oklch(0.13 0 0);
+  --surface: oklch(0.165 0 0);
+  --surface-raised: oklch(0.205 0 0);
+  --surface-inset: oklch(0.1 0 0);
+  --foreground: oklch(0.985 0 0);
+  --muted-foreground: oklch(0.74 0 0);
+  --faint-foreground: oklch(0.6 0 0);
+
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.15 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0 0 0);
+  --secondary: var(--surface-raised);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--surface);
+  --accent: var(--surface-raised);
+  --accent-foreground: var(--foreground);
+  --border: oklch(1 0 0 / 0.1);
+  --border-strong: oklch(1 0 0 / 0.18);
+  --input: oklch(1 0 0 / 0.14);
+  --ring: oklch(0.74 0 0);
+  --radius: 0.625rem;
+
+  /* State colours, restrained. */
+  --success: oklch(0.78 0.13 160);
+  --success-foreground: oklch(0.16 0 0);
+  --warning: oklch(0.83 0.13 85);
+  --warning-foreground: oklch(0.16 0 0);
+  --destructive: oklch(0.68 0.19 25);
+  --destructive-foreground: oklch(0.985 0 0);
+  --info: oklch(0.985 0 0);
+  --info-foreground: oklch(0 0 0);
+
+  /* SmoothUI brand resolves to white: the product is monochrome. */
+  --brand: oklch(0.985 0 0);
+  --brand-light: oklch(0.92 0 0);
+  --brand-lighter: oklch(0.85 0 0);
+  --brand-secondary: oklch(0.88 0 0);
+  --brand-ink: oklch(0.985 0 0);
+  --on-brand: oklch(0 0 0);
+  --amber: var(--warning);
+  --amber-fg: oklch(0.16 0 0);
+  --amber-hover: oklch(0.86 0.12 85);
+  --amber-ink: var(--warning);
+  --blue: oklch(0.985 0 0);
+  --blue-fg: oklch(0 0 0);
+  --blue-hover: oklch(0.9 0 0);
+  --blue-ink: oklch(0.985 0 0);
+  --green: var(--success);
+  --green-fg: oklch(0.16 0 0);
+  --green-hover: oklch(0.82 0.12 160);
+  --green-ink: var(--success);
+  --destructive-fg: oklch(0.985 0 0);
+  --destructive-ink: var(--destructive);
+  --destructive-edge: oklch(0.6 0.2 25);
+  --destructive-top: oklch(0.72 0.18 25);
+  --btn-drop: oklch(0 0 0 / 0.5);
+  --btn-sheen: oklch(1 0 0 / 0.14);
+  --thumb: oklch(0.985 0 0);
+  --smooth-50: oklch(0.13 0 0);
+  --smooth-100: oklch(0.165 0 0);
+  --smooth-200: oklch(0.205 0 0);
+  --smooth-300: oklch(0.26 0 0);
+  --smooth-400: oklch(0.32 0 0);
+  --smooth-500: oklch(0.4 0 0);
+  --smooth-600: oklch(0.47 0 0);
+  --smooth-700: oklch(0.55 0 0);
+  --smooth-800: oklch(0.66 0 0);
+  --smooth-900: oklch(0.74 0 0);
+  --smooth-950: oklch(0.85 0 0);
+  --smooth-1000: oklch(0.96 0 0);
+
+  /* Legacy names, mapped. */
+  --rm-bg-base: var(--background);
+  --rm-bg-subtle: var(--background-subtle);
+  --rm-surface: var(--surface);
+  --rm-surface-raised: var(--surface-raised);
+  --rm-surface-inset: var(--surface-inset);
+  --rm-border: var(--border);
+  --rm-border-strong: var(--border-strong);
+  --rm-text: var(--foreground);
+  --rm-text-muted: var(--muted-foreground);
+  --rm-text-faint: var(--faint-foreground);
+  --rm-accent: var(--ring);
+  --rm-success: var(--success);
+  --rm-warning: var(--warning);
+  --rm-danger: var(--destructive);
+  --rm-neutral: var(--muted-foreground);
+
+  /* Motion. Strong ease-out for UI; drawer curve for sheets. */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-@layer utilities {
-  .tabular { font-variant-numeric: tabular-nums; }
-  .label-micro { @apply text-micro uppercase text-text-faint; }
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+
+  /* Legacy product classes (bg-bg-base, text-text-muted, border-border-strong, …). */
+  --color-bg-base: var(--background);
+  --color-bg-subtle: var(--background-subtle);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-inset: var(--surface-inset);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--foreground);
+  --color-text-muted: var(--muted-foreground);
+  --color-text-faint: var(--faint-foreground);
+  --color-danger: var(--destructive);
+  --color-success-subtle: color-mix(in oklab, var(--success) 12%, transparent);
+  --color-warning-subtle: color-mix(in oklab, var(--warning) 12%, transparent);
+  --color-danger-subtle: color-mix(in oklab, var(--destructive) 14%, transparent);
+  --color-neutral: var(--muted-foreground);
+  --color-neutral-subtle: oklch(1 0 0 / 0.06);
+  --color-accent-subtle: oklch(1 0 0 / 0.06);
+
+  /* SmoothUI token names. */
+  --color-brand: var(--brand);
+  --color-brand-light: var(--brand-light);
+  --color-brand-lighter: var(--brand-lighter);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-brand-ink: var(--brand-ink);
+  --color-on-brand: var(--on-brand);
+  --color-btn-drop: var(--btn-drop);
+  --color-btn-sheen: var(--btn-sheen);
+  --color-destructive-edge: var(--destructive-edge);
+  --color-destructive-hover: color-mix(in oklab, var(--destructive) 85%, black);
+  --color-destructive-top: var(--destructive-top);
+  --color-destructive-fg: var(--destructive-fg);
+  --color-destructive-ink: var(--destructive-ink);
+  --color-amber: var(--amber);
+  --color-amber-fg: var(--amber-fg);
+  --color-amber-hover: var(--amber-hover);
+  --color-amber-ink: var(--amber-ink);
+  --color-blue: var(--blue);
+  --color-blue-fg: var(--blue-fg);
+  --color-blue-hover: var(--blue-hover);
+  --color-blue-ink: var(--blue-ink);
+  --color-green: var(--green);
+  --color-green-fg: var(--green-fg);
+  --color-green-hover: var(--green-hover);
+  --color-green-ink: var(--green-ink);
+  --color-thumb: var(--thumb);
+  --color-smooth-50: var(--smooth-50);
+  --color-smooth-100: var(--smooth-100);
+  --color-smooth-200: var(--smooth-200);
+  --color-smooth-300: var(--smooth-300);
+  --color-smooth-400: var(--smooth-400);
+  --color-smooth-500: var(--smooth-500);
+  --color-smooth-600: var(--smooth-600);
+  --color-smooth-700: var(--smooth-700);
+  --color-smooth-800: var(--smooth-800);
+  --color-smooth-900: var(--smooth-900);
+  --color-smooth-950: var(--smooth-950);
+  --color-smooth-1000: var(--smooth-1000);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Product type scale (fixed rem, ratio ~1.2). */
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1rem;
+  --text-micro--letter-spacing: 0.01em;
+  --text-micro--font-weight: 500;
+  --text-small: 0.75rem;
+  --text-small--line-height: 1rem;
+  --text-body: 0.84375rem;
+  --text-body--line-height: 1.25rem;
+  --text-h3: 0.875rem;
+  --text-h3--line-height: 1.25rem;
+  --text-h3--font-weight: 600;
+  --text-h2: 1.0625rem;
+  --text-h2--line-height: 1.5rem;
+  --text-h2--font-weight: 600;
+  --text-h2--letter-spacing: -0.01em;
+  --text-h1: 1.5rem;
+  --text-h1--line-height: 1.875rem;
+  --text-h1--font-weight: 600;
+  --text-h1--letter-spacing: -0.02em;
+  --text-display: 2rem;
+  --text-display--line-height: 2.375rem;
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: -0.03em;
+
+  --ease-out: var(--ease-out-strong);
+  --transition-duration-fast: 120ms;
+  --transition-duration-base: 160ms;
+  --transition-duration-slow: 220ms;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+@utility label-micro {
+  @apply text-micro text-text-faint;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--background);
+  }
+  body {
+    @apply bg-background text-foreground font-sans text-body antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+    text-rendering: optimizeLegibility;
+  }
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--border);
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: oklch(1 0 0 / 0.22); color: var(--foreground); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; border: 2px solid var(--background); }
+  ::-webkit-scrollbar-track { background: transparent; }
+  /* Clerk cards inherit the system. */
+  .cl-rootBox { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    @apply ring-[3px] ring-ring/80;
+  }
+}
+/*
+  ---break---
+*/
+@utility focus-ring-within {
+  &:has(:focus-visible) {
+    @apply ring-[3px] ring-ring/80;
+  }
+}
+/*
+  ---break---
+*/
+@utility overlay-surface {
+    --accent: var(--overlay-raised);
+    --accent-foreground: oklch(0.99 0 0);
+    --amber-ink: oklch(0.86 0.14 80);
+    --background: var(--overlay-raised);
+    --blue-ink: oklch(0.8 0.11 256);
+    --border: oklch(1 0 0 / 0.1);
+    --brand-ink: oklch(0.82 0.13 352.53);
+    --card: var(--overlay-raised);
+    --card-foreground: var(--overlay-fg);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-amber-ink: var(--amber-ink);
+    --color-background: var(--background);
+    --color-blue-ink: var(--blue-ink);
+    --color-border: var(--border);
+    --color-brand-ink: var(--brand-ink);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-destructive-fg: var(--destructive-fg);
+    --color-destructive-ink: var(--destructive-ink);
+    --color-foreground: var(--foreground);
+    --color-green-ink: var(--green-ink);
+    --color-input: var(--input);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-ring: var(--ring);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --destructive: oklch(0.8 0.13 22);
+    --destructive-fg: oklch(0.2 0 0);
+    --destructive-ink: var(--destructive);
+    --foreground: var(--overlay-fg);
+    --green-ink: oklch(0.82 0.15 152);
+    --input: oklch(1 0 0 / 0.16);
+    --muted: var(--overlay-raised);
+    --muted-foreground: oklch(0.82 0 0);
+    --overlay: oklch(0.4 0 0);
+    --overlay-fg: oklch(0.97 0 0);
+    --overlay-raised: oklch(0.47 0 0);
+    --popover: var(--overlay);
+    --popover-foreground: var(--overlay-fg);
+    --ring: oklch(0.82 0 0);
+    --secondary: var(--overlay-raised);
+    --secondary-foreground: oklch(0.92 0 0);
+  @variant dark {
+    --overlay: oklch(0.29 0 0);
+    --overlay-raised: oklch(0.36 0 0);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08), 0 0 0 1px oklch(0 0 0 / 0.5), 0 16px 32px -8px oklch(0 0 0 / 0.6);
+  }
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08), 0 0 0 1px oklch(0 0 0 / 0.18), 0 4px 8px -4px oklch(0 0 0 / 0.2), 0 16px 32px -8px oklch(0 0 0 / 0.32);
+    color-scheme: dark;
+  @variant dark {
+    --overlay: oklch(0.29 0 0);
+    --overlay-raised: oklch(0.36 0 0);
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08), 0 0 0 1px oklch(0 0 0 / 0.5), 0 16px 32px -8px oklch(0 0 0 / 0.6);
+  }
+}
+/*
+  ---break---
+*/
+@utility state-transition {
+    @apply transition-[background-color,border-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none;
 }

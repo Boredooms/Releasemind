@@ -1,0 +1,43 @@
+Resolving dependencies
+Resolved, downloaded and extracted [255]
+Saved lockfile
+≈ tailwindcss v4.3.5
+
+│ ↳ Upgrading from Tailwind CSS `v3.4.19` 
+
+│ Searching for CSS files in the current directory and its subdirectories… 
+
+│ ↳ Linked `.\tailwind.config.ts` to `.\src\index.css` 
+
+│ Migrating JavaScript configuration files… 
+
+│ ↳ Migrated configuration file: `.\tailwind.config.ts` 
+
+│ Migrating stylesheets… 
+
+│ ↳ Migrated stylesheet: `.\src\index.css` 
+
+│ Updating dependencies… 
+
+│ ↳ Updated package: `tailwindcss` 
+
+│ Migrating templates… 
+
+│ ↳ Migrated `.\src\components\ui\tooltip.tsx` 
+
+│ ↳ Migrated `.\src\components\ui\input.tsx` 
+
+│ ↳ Migrated `.\src\components\shell\AppShell.tsx` 
+
+│ ↳ Migrated `.\src\pages\releases\ReleaseDetail.tsx` 
+
+│ ↳ Migrated templates for configuration file: `.\tailwind.config.ts` (4 files changed) 
+
+│ Migrating PostCSS configuration… 
+
+│ ↳ Installed package: `@tailwindcss/postcss` 
+
+│ ↳ Migrated PostCSS configuration: `.\postcss.config.js` 
+
+│ Verify the changes and commit them to your repository. 
+

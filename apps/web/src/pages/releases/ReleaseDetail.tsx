@@ -116,7 +116,7 @@ function Timeline({ id }: { id: string }) {
         <ol className="relative space-y-0 p-4">
           {items.map((e) => (
             <li key={e.id} className="relative flex gap-4 border-l border-border pb-5 pl-5 last:pb-0">
-              <span className="absolute -left-[5px] top-1.5 size-2.5 rounded-full border border-border-strong bg-surface-raised" aria-hidden />
+              <span className="absolute left-[-5px] top-1.5 size-2.5 rounded-full border border-border-strong bg-surface-raised" aria-hidden />
               <div className="min-w-0">
                 <p className="font-mono text-small text-text">{e.action}</p>
                 <p className="text-small text-text-faint">{e.actor_label ?? e.actor_type} · <time dateTime={e.occurred_at}>{absoluteTime(e.occurred_at)}</time></p>

@@ -2,7 +2,7 @@ import { forwardRef, type InputHTMLAttributes, type TextareaHTMLAttributes, type
 import { cn } from '@/lib/utils'
 
 const field =
-  'w-full rounded-md border border-border-strong bg-surface-inset px-3 text-body text-text placeholder:text-text-faint transition-colors duration-base ease-out hover:border-text-faint focus-visible:border-accent disabled:opacity-50 aria-[invalid=true]:border-danger'
+  'w-full rounded-md border border-border-strong bg-surface-inset px-3 text-body text-text placeholder:text-text-faint transition-colors duration-base ease-out hover:border-text-faint focus-visible:border-accent disabled:opacity-50 aria-invalid:border-danger'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(({ className, ...p }, ref) => (
   <input ref={ref} className={cn(field, 'h-8', className)} {...p} />

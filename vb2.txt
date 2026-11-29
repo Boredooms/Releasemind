@@ -1,0 +1,29 @@
+[36mvite v8.4.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+Unable to resolve `@import "./styles/tokens.css"` from C:/releasemind/apps/web/src
+✓ 4438 modules transformed.
+✗ Build failed in 4.39s
+error during build:
+Build failed with 1 error:
+
+[plugin vite:css] C:/releasemind/apps/web/src/index.css:undefined:NaN
+Error: [postcss] ENOENT: no such file or directory, open 'C:\releasemind\apps\web\styles\tokens.css'
+    at async open (node:internal/fs/promises:637:25)
+    at async Object.readFile (node:internal/fs/promises:1269:14)
+    at async Object.load (file:///C:/releasemind/apps/web/node_modules/vite/dist/node/chunks/node.js:31850:17)
+    at async loadImportContent (file:///C:/releasemind/apps/web/node_modules/vite/dist/node/chunks/postcss-import.js:382:19)
+    at async Promise.all (index 0)
+    at async resolveImportId (file:///C:/releasemind/apps/web/node_modules/vite/dist/node/chunks/postcss-import.js:368:20)
+    at async parseStyles (file:///C:/releasemind/apps/web/node_modules/vite/dist/node/chunks/postcss-import.js:320:4)
+    at async Object.Once (file:///C:/releasemind/apps/web/node_modules/vite/dist/node/chunks/postcss-import.js:444:20)
+    at async LazyResult.runAsync (C:\releasemind\apps\web\node_modules\postcss\lib\lazy-result.js:299:11)
+    at async runPostCSS (file:///C:/releasemind/apps/web/node_modules/vite/dist/node/chunks/node.js:31903:19)
+    at aggregateBindingErrorsIntoJsError (file:///C:/releasemind/apps/web/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:110:18)
+    at unwrapBindingResult (file:///C:/releasemind/apps/web/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:78:128)
+    at #build (file:///C:/releasemind/apps/web/node_modules/rolldown/dist/shared/rolldown-CiTwiklC.mjs:121:26)
+    at async buildEnvironment (file:///C:/releasemind/apps/web/node_modules/vite/dist/node/chunks/node.js:35414:66)
+    at async Object.build (file:///C:/releasemind/apps/web/node_modules/vite/dist/node/chunks/node.js:35850:19)
+    at async Object.buildApp (file:///C:/releasemind/apps/web/node_modules/vite/dist/node/chunks/node.js:35847:153)
+    at async CAC.<anonymous> (file:///C:/releasemind/apps/web/node_modules/vite/dist/node/cli.js:1032:3) {
+  errors: [Getter/Setter]
+}

@@ -37,7 +37,7 @@ export function AppShell() {
   return (
     <TooltipProvider>
       <div className="flex min-h-screen bg-bg-base">
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[80] focus:rounded-md focus:bg-surface-raised focus:px-3 focus:py-2">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-80 focus:rounded-md focus:bg-surface-raised focus:px-3 focus:py-2">
           Skip to content
         </a>
         <aside
@@ -93,7 +93,7 @@ export function AppShell() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-10 flex h-12 items-center justify-between gap-4 border-b border-border bg-bg-base/90 px-4 backdrop-blur">
+          <header className="sticky top-0 z-10 flex h-12 items-center justify-between gap-4 border-b border-border bg-bg-base/90 px-4 backdrop-blur-sm">
             <Breadcrumbs path={loc.pathname} />
             <div className="flex items-center gap-3">
               {me.isPending ? (
@@ -107,7 +107,7 @@ export function AppShell() {
                     </Button>
                   </DM.Trigger>
                   <DM.Portal>
-                    <DM.Content align="end" sideOffset={6} className="z-[60] min-w-56 rounded-lg border border-border-strong bg-surface-raised p-1 shadow-xl">
+                    <DM.Content align="end" sideOffset={6} className="z-60 min-w-56 rounded-lg border border-border-strong bg-surface-raised p-1 shadow-xl">
                       {orgs.map((o) => (
                         <DM.Item
                           key={o.id}
@@ -115,7 +115,7 @@ export function AppShell() {
                             setActiveOrg(o.id)
                             qc.invalidateQueries()
                           }}
-                          className="flex cursor-pointer items-center justify-between gap-6 rounded-md px-2 py-1.5 text-body text-text outline-none data-[highlighted]:bg-surface"
+                          className="flex cursor-pointer items-center justify-between gap-6 rounded-md px-2 py-1.5 text-body text-text outline-hidden data-highlighted:bg-surface"
                         >
                           <span className="truncate">{o.name}</span>
                           <span className="text-small text-text-faint">{o.role.replace('_', ' ')}</span>

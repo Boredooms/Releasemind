@@ -8,7 +8,7 @@ export function Tip({ label, children }: { label: string; children: ReactNode })
     <T.Root delayDuration={300}>
       <T.Trigger asChild>{children}</T.Trigger>
       <T.Portal>
-        <T.Content sideOffset={6} className="z-[60] rounded-md border border-border-strong bg-surface-raised px-2 py-1 text-small text-text shadow-lg">
+        <T.Content sideOffset={6} className="z-60 rounded-md border border-border-strong bg-surface-raised px-2 py-1 text-small text-text shadow-lg">
           {label}
         </T.Content>
       </T.Portal>
