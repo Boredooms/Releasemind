@@ -117,11 +117,11 @@ mod tests {
     #[test]
     fn round_trips_and_never_stores_plaintext() {
         let id = Uuid::now_v7();
-        let sealed = sb().seal(id, "2UwTfWw8.secret-token-value").unwrap();
+        let sealed = sb().seal(id, "AbCdEfGh.secret-token-value").unwrap();
         assert!(!String::from_utf8_lossy(&sealed.ciphertext).contains("secret-token-value"));
         assert_eq!(
             sb().open(id, &sealed).unwrap(),
-            "2UwTfWw8.secret-token-value"
+            "AbCdEfGh.secret-token-value"
         );
         assert_eq!((sealed.nonce.len(), sealed.key_version), (12, 1));
     }
