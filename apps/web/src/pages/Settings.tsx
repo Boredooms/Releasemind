@@ -96,12 +96,3 @@ export function Roles() {
     </>
   )
 }
-
-export function ApiKeys() {
-  return (
-    <>
-      <PageHeader title="API keys" eyebrow="Admin" description="Project-scoped keys for telemetry ingest. A key is shown once and stored only as a hash." />
-      <Card><NotConnected capability="API keys" milestone="M4" endpoint="POST /api/v1/projects/{id}/api-keys" /></Card>
-    </>
-  )
-}

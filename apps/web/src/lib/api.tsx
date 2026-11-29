@@ -20,6 +20,8 @@ export class ApiError extends Error {
 export interface ApiClient {
   get<T>(path: string): Promise<T>
   post<T>(path: string, body?: unknown): Promise<T>
+  put<T>(path: string, body?: unknown): Promise<T>
+  del<T>(path: string): Promise<T>
 }
 
 export type TokenSource = () => Promise<string | null>
@@ -46,7 +48,7 @@ export function createApiClient(getToken: TokenSource, getOrg: () => string | nu
     }
     return json as T
   }
-  return { get: (p) => request('GET', p), post: (p, b) => request('POST', p, b ?? {}) }
+  return { get: (p) => request('GET', p), post: (p, b) => request('POST', p, b ?? {}), put: (p, b) => request('PUT', p, b ?? {}), del: (p) => request('DELETE', p) }
 }
 
 function safeParse(t: string): unknown {

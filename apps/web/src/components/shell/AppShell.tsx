@@ -11,9 +11,12 @@ import { useUi } from '@/stores/ui'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Onboarding } from '@/pages/Organizations'
 import { Breadcrumbs } from './Breadcrumbs'
 import { useQueryClient } from '@tanstack/react-query'
 
+/** Routes that work before the user belongs to an organisation. Everything else needs one. */
+const ORG_FREE = ['/app/organizations', '/app/settings/profile']
 export function AppShell() {
   const me = useMe()
   const { activeOrgId, setActiveOrg, sidebarCollapsed, toggleSidebar } = useUi()
@@ -126,7 +129,7 @@ export function AppShell() {
             </div>
           </header>
           <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 md:px-8">
-            <Outlet />
+            {me.data && orgs.length === 0 && !ORG_FREE.some((p) => loc.pathname === p) ? <Onboarding /> : <Outlet />}
           </main>
         </div>
       </div>

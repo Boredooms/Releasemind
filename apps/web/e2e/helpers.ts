@@ -24,3 +24,29 @@ export async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await page.waitForURL(/\/app/, { timeout: 30_000 })
 }
+
+/** Creates the organisation through the real onboarding form if the test user has none yet. */
+export async function ensureOrg(page: Page, name = 'PayFlow', slug = 'payflow-demo') {
+  const create = page.getByRole('button', { name: 'Create organisation' })
+  if (await create.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
+    await page.getByLabel('Organisation name').fill(name)
+    await page.getByLabel('URL slug').fill(slug)
+    await create.click()
+    await page.getByText('Create your organisation').waitFor({ state: 'detached', timeout: 20_000 })
+  }
+}
+
+/** Creates the canonical project through the real dialog if it is not listed. */
+export async function ensureProject(page: Page, name = 'proj_payflow', slug = 'proj-payflow', repo = 'Boredooms/test-demo') {
+  await page.goto('/app/projects')
+  const row = page.getByRole('link', { name })
+  // Wait for the list to settle (table or empty state) before deciding.
+  await page.getByRole('table').or(page.getByText('No projects yet')).first().waitFor({ timeout: 30_000 })
+  if (await row.count()) return
+  await page.getByRole('button', { name: /new project/i }).first().click()
+  await page.getByLabel('Name', { exact: true }).fill(name)
+  await page.getByLabel('Slug').fill(slug)
+  await page.getByLabel(/Repository/).fill(repo)
+  await page.getByRole('button', { name: 'Create project' }).click()
+  await row.waitFor({ timeout: 20_000 })
+}

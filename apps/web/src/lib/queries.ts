@@ -16,10 +16,17 @@ export function useMe() {
   return useQuery({ queryKey: ['me'], queryFn: () => api.get<Me>('/me'), staleTime: 60_000 })
 }
 
+/** True only when /me has loaded and the active organisation is one the user belongs to. Org-scoped calls wait for it. */
+export function useOrgReady(): boolean {
+  const org = useOrgKey()
+  const me = useMe()
+  return !!org && !!me.data?.organizations.some((o) => o.id === org)
+}
 function useList<T>(key: string, path: string, enabled = true) {
   const api = useApi()
   const org = useOrgKey()
-  return useQuery({ queryKey: [key, org], queryFn: async () => (await api.get<Items<T>>(path)).items, enabled })
+  const ready = useOrgReady()
+  return useQuery({ queryKey: [key, org], queryFn: async () => (await api.get<Items<T>>(path)).items, enabled: enabled && ready })
 }
 
 export const useProjects = () => useList<Project>('projects', '/projects')
@@ -33,19 +40,22 @@ export const useIntegrations = (enabled = true) => useList<Integration>('integra
 export function useDashboard() {
   const api = useApi()
   const org = useOrgKey()
-  return useQuery({ queryKey: ['dashboard', org], queryFn: () => api.get<Dashboard>('/dashboard'), refetchInterval: 15_000 })
+  const ready = useOrgReady()
+  return useQuery({ queryKey: ['dashboard', org], queryFn: () => api.get<Dashboard>('/dashboard'), refetchInterval: 15_000, enabled: ready })
 }
 
 export function useRelease(id: string) {
   const api = useApi()
   const org = useOrgKey()
-  return useQuery({ queryKey: ['release', org, id], queryFn: () => api.get<Release>(`/releases/${id}`), refetchInterval: 10_000 })
+  const ready = useOrgReady()
+  return useQuery({ queryKey: ['release', org, id], queryFn: () => api.get<Release>(`/releases/${id}`), refetchInterval: 10_000, enabled: ready && !!id })
 }
 
 export function useTimeline(id: string) {
   const api = useApi()
   const org = useOrgKey()
-  return useQuery({ queryKey: ['timeline', org, id], queryFn: async () => (await api.get<Items<TimelineEntry>>(`/releases/${id}/timeline`)).items })
+  const ready = useOrgReady()
+  return useQuery({ queryKey: ['timeline', org, id], queryFn: async () => (await api.get<Items<TimelineEntry>>(`/releases/${id}/timeline`)).items, enabled: ready && !!id })
 }
 
 export function useReleaseCommand(id: string) {
