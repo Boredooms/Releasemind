@@ -27,6 +27,7 @@ Known shortcuts in the v1 design.
 | TD-13 | Rollback executes on request; `rollback_requires_approval` (default true) is not yet enforced with a `rollback` approval | an operator with `release:rollback` can reduce exposure without a second person | reducing exposure is the safe direction; stage approvals are enforced | before the first production tenant, or any request to enforce two-person rollback |
 | TD-14 | `disable_feature` rollback mode not implemented; stage 1 uses a 0 % split (ADR-026) | override stays enabled for identities matched outside the split | the adapter verifies splits only | adapter gains verified override writes on v2 environments |
 | TD-15 | `chrono` is unmaintained (RUSTSEC-2026-0543), ignored in `deny.toml` | no upstream fixes for future date-time bugs | no safe upgrade exists; it is used through sqlx and every timestamp | a chrono vulnerability, or sqlx support for `jiff`/`time` across the workspace |
+| TD-16 | Orchestrator and maintenance worker run as free-plan Render web services, not background workers (ADR-029) | free services sleep when idle, pausing the release loop and maintenance jobs until woken | the workspace is on the free plan, which has no background workers | the workspace moves to a paid instance type |
 
 ## Rules
 

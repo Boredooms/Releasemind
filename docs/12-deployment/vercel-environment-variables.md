@@ -12,7 +12,7 @@ Vercel only. Backend variables in [render-environment-variables](render-environm
 
 | Name | Environments | Example | Source | Secret |
 | --- | --- | --- | --- | --- |
-| `VITE_API_BASE_URL` | all | `https://api.releasemind.app` | control-plane public URL | no |
+| `VITE_API_BASE_URL` | all | `https://releasemind-api.onrender.com` | control-plane public URL; required in builds, `vite dev` alone falls back to `http://localhost:8080` | no |
 | `VITE_CLERK_PUBLISHABLE_KEY` | all | `pk_live_…` / `pk_test_…` | Clerk dashboard → API keys | no (public by design) |
 | `VITE_APP_ENV` | all | `production` / `staging` / `local` | manual | no |
 | `VITE_INGRESS_BASE_URL` | all | `https://ingress.releasemind.app` | ingress public URL | no |

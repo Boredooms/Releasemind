@@ -18,8 +18,8 @@ Staging and production (values never documented here).
 | `APP_BASE_URL` | control-plane, maintenance | yes | frontend URL |
 | `INTERNAL_SERVICE_SECRET` | all | yes | generated (32+ bytes) |
 | `ENCRYPTION_KEY` | control-plane, orchestrator | yes | generated (base64 32 bytes) |
-| `DATABASE_URL` | all | yes | Supabase pooled connection string |
-| `DATABASE_DIRECT_URL` | migrations, maintenance | yes | Supabase direct connection |
+| `DATABASE_URL` | all | yes | Supabase session pooler, port 5432 ([ADR-029](../adr/adr-029-render-free-plan-topology.md)) |
+| `DATABASE_DIRECT_URL` | migrations (`migrate`, `migrate --check`) | yes | Supabase session pooler or direct connection, port 5432 |
 | `REDIS_URL` | all | yes | Upstash TLS URL |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | all | no | Better Stack OTLP endpoint |
 | `OTEL_SERVICE_NAME` | all | no | per service |

@@ -13,10 +13,13 @@ Pooler URLs, pool sizes and migration connections.
 | Endpoint | Port | Use |
 | --- | --- | --- |
 | Direct | 5432 | migrations, maintenance jobs, `LISTEN`-free admin work |
-| Transaction pooler | 6543 | runtime queries from all services |
-| Session pooler | 5432 (pooler host) | only if a feature needs session state; not used in v1 |
+| Transaction pooler | 6543 | local runs and tests only |
+| Session pooler | 5432 (pooler host) | runtime queries from every deployed service ([ADR-029](../adr/adr-029-render-free-plan-topology.md)) |
 
-## Why transaction pooling
+## Why transaction pooling (superseded for deployed services)
+
+Verified on the real project (2026-11-30): with sqlx, the transaction pooler intermittently fails queries with `unnamed prepared statement does not exist` even with the statement cache disabled, because Parse and Bind can reach different backends. Deployed services therefore use the session pooler; the reasoning below still applies to local runs.
+
 
 With five services × 10 connections, direct connections exceed small-plan limits. Transaction pooling multiplexes, at the cost of: no session-level `SET`, no prepared statements unless the pooler supports them, and no advisory locks held across transactions.
 
@@ -31,14 +34,12 @@ Two consequences, both accounted for:
 
 | Service | Max connections |
 | --- | --- |
-| control-plane | 10 |
-| telemetry-engine | 10 (ingest is the heaviest) |
-| ingress | 5 |
-| orchestrator (pooled) | 5 |
-| orchestrator (direct, locks) | 1 |
-| maintenance | 3 |
+| control-plane | 5 |
+| telemetry-engine | 3 |
+| orchestrator | 3 |
+| maintenance | 2 |
 
-Total ≈ 34 pooled + 1 direct. Kept well under plan limits; raising requires a review of `db_pool_in_use` metrics.
+Total 13 session connections for the four services in this repository (the separate ingress service has its own pool). Kept well under plan limits; raising requires a review of `db_pool_in_use` metrics.
 
 ## URL configuration
 

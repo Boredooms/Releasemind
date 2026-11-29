@@ -7,7 +7,7 @@ async fn main() -> Result<()> {
     rm_config::load_dotenv();
     observability::init("maintenance-worker");
     let cfg = rm_config::MaintenanceConfig::from_env()?;
-    let pool = persistence::connect_lazy(cfg.common.database_url.expose(), 5)?;
+    let pool = persistence::connect_lazy(cfg.common.database_url.expose(), 2)?;
     let coordination = Coordination::connect(cfg.common.redis_url.expose(), "rm")
         .await
         .map_err(|e| anyhow::anyhow!("redis: {e}"))?;

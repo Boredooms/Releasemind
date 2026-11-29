@@ -21,8 +21,8 @@ Unresolved product/technical questions.
 
 ## Q-03 — Supabase pooler mode
 
-**Options:** transaction pooling (chosen) vs session pooling.
-**Open part:** whether advisory locks can run through the pooler on the chosen plan; current design uses the direct connection for locks. **Status:** verify on the real project before M2.
+**Options:** transaction pooling vs session pooling.
+**Decided 2026-11-30:** session pooling (port 5432) for deployed services. Verified on the real project: the transaction pooler intermittently fails sqlx queries with `unnamed prepared statement does not exist` even with the statement cache disabled. **Status:** closed by [ADR-029](../adr/adr-029-render-free-plan-topology.md).
 
 ## Q-04 — Audit retention duration
 

@@ -461,10 +461,11 @@ Architecture decision records 001-020.
 | [`adr/adr-026-stage-one-rollback-split.md`](../adr/adr-026-stage-one-rollback-split.md) | ADR-026: Stage-1 rollback writes a 0 % split instead of disabling the override |
 | [`adr/adr-027-approval-email-notifications.md`](../adr/adr-027-approval-email-notifications.md) | ADR-027: Approval emails through Resend, with organisation-level extra recipients |
 | [`adr/adr-028-ai-assisted-pull-requests.md`](../adr/adr-028-ai-assisted-pull-requests.md) | ADR-028: AI-assisted code changes open pull requests only on explicit request |
+| [`adr/adr-029-render-free-plan-topology.md`](../adr/adr-029-render-free-plan-topology.md) | ADR-029: One image on Render's free plan, every process a web service, session pooler at runtime |
 
 ## Totals
 
-322 Markdown documents are indexed above.
+323 Markdown documents are indexed above.
 
 ## Dependencies
 

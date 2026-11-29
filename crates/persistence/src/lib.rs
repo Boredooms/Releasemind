@@ -43,7 +43,10 @@ pub enum DbError {
 /// is reachable; `/health/ready` reports the real state.
 pub fn connect_lazy(url: &str, max_connections: u32) -> Result<PgPool, DbError> {
     let mut opts = PgConnectOptions::from_str(url).map_err(|_| DbError::InvalidUrl)?;
-    // Supabase's transaction pooler (port 6543) cannot reuse prepared statements.
+    // Supabase's transaction pooler (port 6543) cannot reuse prepared statements, and because sqlx sends
+    // Parse and Bind in separate round trips it can still fail with "unnamed prepared statement does not
+    // exist" when the pooler switches backends between them. Deployed services therefore use the session
+    // pooler (port 5432); 6543 remains usable for local runs and tests.
     if opts.get_port() == 6543 {
         opts = opts.statement_cache_capacity(0);
     }

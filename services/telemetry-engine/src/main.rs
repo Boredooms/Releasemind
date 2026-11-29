@@ -8,7 +8,7 @@ async fn main() -> Result<()> {
     rm_config::load_dotenv();
     observability::init("telemetry-engine");
     let cfg = rm_config::TelemetryConfig::from_env()?;
-    let pool = persistence::connect_lazy(cfg.common.database_url.expose(), 10)?;
+    let pool = persistence::connect_lazy(cfg.common.database_url.expose(), 3)?;
     let coordination = Coordination::connect(cfg.common.redis_url.expose(), "rm")
         .await
         .map_err(|e| anyhow::anyhow!("redis: {e}"))?;

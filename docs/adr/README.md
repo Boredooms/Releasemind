@@ -40,6 +40,7 @@ All architectural decisions.
 | [ADR-026](adr-026-stage-one-rollback-split.md) | Stage-1 rollback split | 0 % split with read-back instead of an unverified override toggle | Accepted |
 | [ADR-027](adr-027-approval-email-notifications.md) | Approval email notifications | Resend via the notifier, extra org recipients, delivery tracked | Accepted |
 | [ADR-028](adr-028-ai-assisted-pull-requests.md) | AI-assisted pull requests | Model proposes, a person reviews and opens; never merged here | Accepted |
+| [ADR-029](adr-029-render-free-plan-topology.md) | Render free-plan topology | One image; four web services; session pooler at runtime | Accepted |
 
 ## Template
 

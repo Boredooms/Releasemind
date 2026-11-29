@@ -9,7 +9,7 @@ async fn main() -> Result<()> {
     rm_config::load_dotenv();
     observability::init("release-orchestrator");
     let cfg = rm_config::OrchestratorConfig::from_env()?;
-    let pool = persistence::connect_lazy(cfg.common.database_url.expose(), 5)?;
+    let pool = persistence::connect_lazy(cfg.common.database_url.expose(), 3)?;
     let provider = FlagsmithClient::new(FlagsmithConfig {
         api_url: cfg.flagsmith_api_url.clone(),
         organisation_key: cfg.flagsmith_organization_token.expose().to_string(),
