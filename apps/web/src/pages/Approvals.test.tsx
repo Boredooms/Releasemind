@@ -75,3 +75,26 @@ describe('Approvals inbox', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })
+
+describe('reject needs a reason', () => {
+  it('keeps Reject disabled until a reason of 10+ characters is typed, then sends it', async () => {
+    const user = userEvent.setup()
+    const posts: Call[] = []
+    const h = (c: Call) => {
+      if (c.method === 'POST') { posts.push(c); return { body: { status: 'rejected' } } }
+      return handler([approval({ expires_at: iso(Date.now() + 60_000) })])(c)
+    }
+    renderWithApp(<Approvals />, { handler: h })
+    await user.click(await screen.findByRole('button', { name: 'Reject' }))
+    const dialog = await screen.findByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: 'Reject' })
+    expect(confirm).toBeDisabled()
+    await user.type(within(dialog).getByLabelText(/Reason \(required/), 'too short')
+    expect(confirm).toBeDisabled()
+    await user.type(within(dialog).getByLabelText(/Reason \(required/), ' for this window')
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+    await screen.findByRole('table')
+    expect(posts[0]).toMatchObject({ path: '/approvals/a1/reject', body: { reason: 'too short for this window' } })
+  })
+})

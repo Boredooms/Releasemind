@@ -57,11 +57,11 @@ function DecideButtons({ a }: { a: Approval }) {
       </div>
       <Dialog open={mode !== null} onOpenChange={(o) => !o && setMode(null)}>
         <DialogContent title={mode === 'approve' ? `Approve ${a.from_percentage}% → ${a.to_percentage}%` : 'Reject advance'} description={`${a.release_name}. Approval needs fresh passing evidence and is recorded in the audit log.`}>
-          <label htmlFor="why" className="text-small font-medium text-text-muted">Note (optional)</label>
+          <label htmlFor="why" className="text-small font-medium text-text-muted">{mode === 'reject' ? 'Reason (required, at least 10 characters, recorded in the audit log)' : 'Note (optional)'}</label>
           <Textarea id="why" className="mt-1.5" value={reason} onChange={(e) => setReason(e.target.value)} />
           <div className="mt-4 flex justify-end gap-2">
             <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
-            <Button variant={mode === 'reject' ? 'danger' : 'primary'} disabled={decide.isPending} onClick={run}>{mode === 'approve' ? 'Approve' : 'Reject'}</Button>
+            <Button variant={mode === 'reject' ? 'danger' : 'primary'} disabled={decide.isPending || (mode === 'reject' && reason.trim().length < 10)} onClick={run}>{mode === 'approve' ? 'Approve' : 'Reject'}</Button>
           </div>
         </DialogContent>
       </Dialog>
