@@ -341,10 +341,25 @@ async fn ingest_to_decision_end_to_end_through_the_http_api_and_the_closer() {
             "{b}"
         );
     }
-    let closed = closer_tick(&c.pool, &c.coordination, "test-owner", false)
-        .await
-        .unwrap();
-    assert!(closed >= 1);
+    // The shared test database also holds due windows from other suites, and one tick closes at most
+    // 100 in due order, so keep ticking until this release's window has been closed.
+    let mut closed_total = 0;
+    for _ in 0..200 {
+        closed_total += closer_tick(&c.pool, &c.coordination, "test-owner", false)
+            .await
+            .unwrap();
+        let done: i64 =
+            sqlx::query("SELECT count(*) AS c FROM release_decisions WHERE release_id = $1")
+                .bind(id)
+                .fetch_one(&c.pool)
+                .await
+                .unwrap()
+                .get("c");
+        if done > 0 {
+            break;
+        }
+    }
+    assert!(closed_total >= 1);
     let d = sqlx::query("SELECT result, sample_count FROM release_decisions WHERE release_id = $1")
         .bind(id)
         .fetch_one(&c.pool)

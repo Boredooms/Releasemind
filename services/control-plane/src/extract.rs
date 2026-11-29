@@ -18,11 +18,22 @@ pub struct AppState {
     pub http: reqwest::Client,
     /// None when NVIDIA_API_KEY is not configured.
     pub ai: Option<integrations::nvidia::NvidiaClient>,
+    /// Seals provider credentials before they are stored.
+    pub secrets: integrations::secrets::SecretBox,
+    pub flagsmith_url: String,
 }
 
 impl AppState {
-    pub fn from_config(cfg: &ControlPlaneConfig, pool: PgPool) -> Self {
-        Self {
+    pub fn from_config(
+        cfg: &ControlPlaneConfig,
+        pool: PgPool,
+    ) -> Result<Self, integrations::secrets::SecretError> {
+        Ok(Self {
+            secrets: integrations::secrets::SecretBox::from_base64(
+                cfg.encryption_key.expose(),
+                i16::try_from(cfg.encryption_key_version).unwrap_or(1),
+            )?,
+            flagsmith_url: cfg.flagsmith_api_url.clone(),
             pool,
             verifier: ClerkVerifier::new(
                 cfg.clerk_issuer.clone(),
@@ -43,7 +54,7 @@ impl AppState {
                 .timeout(std::time::Duration::from_secs(5))
                 .build()
                 .expect("http client"),
-        }
+        })
     }
 }
 

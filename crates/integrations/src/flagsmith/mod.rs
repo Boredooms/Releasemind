@@ -14,11 +14,14 @@
 
 mod client;
 mod error;
+mod provision;
 mod types;
 
 pub use client::{FlagsmithClient, FlagsmithConfig};
 pub use error::ProviderError;
-pub use types::{Environment, Feature, FeatureState, Project, SegmentView, WriteOutcome};
+pub use types::{
+    Environment, Feature, FeatureState, Project, ProvisionReport, SegmentView, WriteOutcome,
+};
 
 use async_trait::async_trait;
 

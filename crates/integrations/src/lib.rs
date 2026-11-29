@@ -2,3 +2,4 @@
 //! module; nothing outside this crate builds a provider URL.
 pub mod flagsmith;
 pub mod nvidia;
+pub mod secrets;

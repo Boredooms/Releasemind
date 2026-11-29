@@ -13,6 +13,9 @@ pub struct Environment {
     pub name: String,
     pub api_key: String,
     pub project: i64,
+    /// v2 environments reject direct featurestate writes; overrides go through versions.
+    #[serde(default)]
+    pub use_v2_feature_versioning: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -115,4 +118,17 @@ pub(crate) fn set_split_value(node: &mut Value, pct: u8) -> bool {
     }
     walk(node, pct);
     true
+}
+
+/// What `provision` found or created, each confirmed by a read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProvisionReport {
+    pub feature_id: i64,
+    pub feature_created: bool,
+    pub segment_id: i64,
+    pub segment_created: bool,
+    pub override_created: bool,
+    /// Read back: an enabled segment override exists for the feature in the environment.
+    pub override_enabled: bool,
+    pub segment_percentage: Option<u8>,
 }

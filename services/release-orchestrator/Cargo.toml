@@ -27,6 +27,7 @@ serde_json.workspace = true
 uuid.workspace = true
 reqwest.workspace = true
 sqlx.workspace = true
+async-trait.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true

@@ -16,6 +16,7 @@ const ACTOR: Actor = Actor::System {
 #[derive(Debug, Clone)]
 pub struct StageToApply {
     pub release_id: Uuid,
+    pub project_id: Uuid,
     pub stage_id: Uuid,
     pub position: i16,
     pub percentage: i16,
@@ -34,7 +35,7 @@ pub async fn load_authorized_stage(
 ) -> RepoResult<Option<StageToApply>> {
     let mut tx = begin(pool, scope).await?;
     let row = crate::q(
-        "SELECT s.id AS stage_id, s.position, s.percentage, r.environment, \
+        "SELECT s.id AS stage_id, r.project_id, s.position, s.percentage, r.environment, \
                 (SELECT max(position) FROM rollout_stages WHERE release_id = r.id) = s.position AS is_terminal, \
                 f.segment_key, f.segment_id, \
                 nullif(p.settings->>'flagsmith_project_id','')::bigint AS fs_project \
@@ -51,6 +52,7 @@ pub async fn load_authorized_stage(
     tx.commit().await?;
     Ok(row.map(|r| StageToApply {
         release_id,
+        project_id: r.get("project_id"),
         stage_id: r.get("stage_id"),
         position: r.get("position"),
         percentage: r.get("percentage"),

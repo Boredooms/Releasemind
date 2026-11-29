@@ -5,6 +5,7 @@ pub mod approvals;
 pub mod audit;
 pub mod error;
 pub mod identity;
+pub mod integrations;
 pub mod outbox;
 pub mod projects;
 pub mod queries;

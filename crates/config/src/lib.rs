@@ -141,6 +141,7 @@ pub struct ControlPlaneConfig {
     pub allowed_origins: Vec<String>,
     /// AI insights are enabled only when NVIDIA_API_KEY is set. Absent means the endpoint reports it, never a stub.
     pub nvidia: Option<NvidiaSettings>,
+    pub flagsmith_api_url: String,
 }
 
 #[derive(Debug, Clone)]
@@ -179,6 +180,8 @@ impl ControlPlaneConfig {
                 .filter(|v| !v.trim().is_empty())
                 .map(Secret::new),
             allowed_origins: allowed_origins(get, &app_base_url),
+            flagsmith_api_url: get("FLAGSMITH_API_URL")
+                .unwrap_or_else(|| "https://api.flagsmith.com".into()),
             nvidia: get("NVIDIA_API_KEY")
                 .filter(|v| !v.trim().is_empty())
                 .map(|k| NvidiaSettings {
@@ -203,6 +206,9 @@ pub struct OrchestratorConfig {
     pub flagsmith_api_url: String,
     pub flagsmith_organization_token: Secret,
     pub heartbeat_url: Option<String>,
+    /// Unseals per-project provider credentials. Must equal the control-plane's key.
+    pub encryption_key: Secret,
+    pub encryption_key_version: u16,
 }
 
 impl OrchestratorConfig {
@@ -219,6 +225,13 @@ impl OrchestratorConfig {
             flagsmith_organization_token: required_secret(get, "FLAGSMITH_ORGANIZATION_TOKEN")?,
             heartbeat_url: get("BETTERSTACK_HEARTBEAT_ORCHESTRATOR_URL")
                 .filter(|v| !v.trim().is_empty()),
+            encryption_key: required_secret(get, "ENCRYPTION_KEY")?,
+            encryption_key_version: match get("ENCRYPTION_KEY_VERSION") {
+                Some(v) => v
+                    .parse()
+                    .map_err(|_| ConfigError::Invalid("ENCRYPTION_KEY_VERSION"))?,
+                None => 1,
+            },
         })
     }
 

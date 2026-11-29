@@ -16,11 +16,24 @@ async fn main() -> Result<()> {
         timeout: Duration::from_secs(20),
     })
     .map_err(|e| anyhow::anyhow!("flagsmith client: {e}"))?;
-    let orchestrator = Arc::new(Orchestrator::new(
-        pool.clone(),
-        Arc::new(provider),
-        format!("orchestrator-{}", uuid::Uuid::now_v7()),
-    ));
+    let secrets = integrations::secrets::SecretBox::from_base64(
+        cfg.encryption_key.expose(),
+        i16::try_from(cfg.encryption_key_version).unwrap_or(1),
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let resolver = Arc::new(release_orchestrator::StoredCredentials {
+        pool: pool.clone(),
+        secrets,
+        api_url: cfg.flagsmith_api_url.clone(),
+    });
+    let orchestrator = Arc::new(
+        Orchestrator::new(
+            pool.clone(),
+            Arc::new(provider),
+            format!("orchestrator-{}", uuid::Uuid::now_v7()),
+        )
+        .with_resolver(resolver),
+    );
 
     let heartbeat = cfg.heartbeat_url.clone();
     let http = reqwest::Client::builder()

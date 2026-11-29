@@ -1,4 +1,5 @@
 //! Control-plane: the management API (Clerk-authenticated, tenant-scoped).
+mod connections;
 mod error;
 mod extract;
 mod insights;

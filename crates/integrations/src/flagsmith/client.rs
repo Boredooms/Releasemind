@@ -114,11 +114,32 @@ impl FlagsmithClient {
                 Err(ProviderError::RateLimited { retry_after })
             }
             s if s.is_server_error() => Err(ProviderError::Unavailable(s.as_u16())),
-            s => Err(ProviderError::InvalidResponse(format!(
-                "unexpected status {}",
-                s.as_u16()
-            ))),
+            s => {
+                // Provider error text (never request data or credentials) helps tell a v2-versioning refusal
+                // from a validation error.
+                let snippet: String = resp
+                    .text()
+                    .await
+                    .unwrap_or_default()
+                    .chars()
+                    .take(160)
+                    .collect();
+                Err(ProviderError::InvalidResponse(format!(
+                    "unexpected status {}: {snippet}",
+                    s.as_u16()
+                )))
+            }
         }
+    }
+
+    /// Crate-internal escape hatch for the provisioning module; the path never leaves this adapter.
+    pub(super) async fn raw(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<&Value>,
+    ) -> Result<Value, ProviderError> {
+        self.send(method, path, body).await
     }
 
     async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, ProviderError> {

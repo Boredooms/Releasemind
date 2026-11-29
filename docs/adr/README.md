@@ -33,6 +33,8 @@ All architectural decisions.
 | [ADR-019](adr-019-synthetic-telemetry-strategy.md) | Synthetic telemetry | Labelled, refused in production decisions | Accepted |
 | [ADR-020](adr-020-ai-analysis-boundaries.md) | AI analysis boundaries | Advisory only, never authoritative | Accepted |
 | [ADR-021](adr-021-pass-streak-hysteresis.md) | Pass-streak hysteresis | 2 consecutive passes before auto-advance; unknown resets | Accepted |
+| [ADR-022](adr-022-flagsmith-connection-flow.md) | Flagsmith connection flow | Verify live, seal, then record; no SQL setup | Accepted |
+| [ADR-023](adr-023-nvidia-advisory-adapter.md) | NVIDIA advisory adapter | Aggregates only, labelled, metered | Accepted |
 
 ## Template
 

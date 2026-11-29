@@ -454,10 +454,12 @@ Architecture decision records 001-020.
 | [`adr/adr-019-synthetic-telemetry-strategy.md`](../adr/adr-019-synthetic-telemetry-strategy.md) | ADR-019: Labelled synthetic telemetry for demonstration and testing |
 | [`adr/adr-020-ai-analysis-boundaries.md`](../adr/adr-020-ai-analysis-boundaries.md) | ADR-020: AI-assisted analysis is advisory, never authoritative |
 | [`adr/adr-021-pass-streak-hysteresis.md`](../adr/adr-021-pass-streak-hysteresis.md) | ADR-021: Pass-streak hysteresis for automatic stage advance |
+| [`adr/adr-022-flagsmith-connection-flow.md`](../adr/adr-022-flagsmith-connection-flow.md) | ADR-022: Flagsmith connection flow (verify live, then seal, then record) |
+| [`adr/adr-023-nvidia-advisory-adapter.md`](../adr/adr-023-nvidia-advisory-adapter.md) | ADR-023: NVIDIA API Catalog adapter for advisory insights |
 
 ## Totals
 
-315 Markdown documents are indexed above.
+317 Markdown documents are indexed above.
 
 ## Dependencies
 

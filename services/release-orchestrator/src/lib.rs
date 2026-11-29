@@ -44,9 +44,63 @@ impl From<RepoError> for HandlerError {
     }
 }
 
-pub struct Orchestrator<P: FlagProvider> {
+/// Chooses the provider for a project. `None` means the project has no stored connection and the
+/// orchestrator's configured fallback (the demo organisation token) is used.
+#[async_trait::async_trait]
+pub trait ProviderResolver: Send + Sync {
+    async fn resolve(
+        &self,
+        scope: OrganizationScope,
+        project_id: Uuid,
+    ) -> Result<Option<Arc<dyn FlagProvider>>, ProviderError>;
+}
+
+/// Unseals the project's stored Flagsmith credential (AES-256-GCM) and builds a client from it.
+pub struct StoredCredentials {
+    pub pool: PgPool,
+    pub secrets: integrations::secrets::SecretBox,
+    pub api_url: String,
+}
+
+#[async_trait::async_trait]
+impl ProviderResolver for StoredCredentials {
+    async fn resolve(
+        &self,
+        scope: OrganizationScope,
+        project_id: Uuid,
+    ) -> Result<Option<Arc<dyn FlagProvider>>, ProviderError> {
+        let Some(cred) =
+            persistence::integrations::load_credential(&self.pool, scope, "flagsmith", project_id)
+                .await
+                .map_err(|_| ProviderError::Transport)?
+        else {
+            return Ok(None);
+        };
+        let token = self
+            .secrets
+            .open(
+                cred.id,
+                &integrations::secrets::Sealed {
+                    ciphertext: cred.ciphertext,
+                    nonce: cred.nonce,
+                    key_version: cred.key_version,
+                },
+            )
+            .map_err(|_| ProviderError::Unauthorized)?;
+        let client = integrations::flagsmith::FlagsmithClient::new(
+            integrations::flagsmith::FlagsmithConfig {
+                api_url: self.api_url.clone(),
+                organisation_key: token,
+                timeout: Duration::from_secs(20),
+            },
+        )?;
+        Ok(Some(Arc::new(client)))
+    }
+}
+pub struct Orchestrator<P: FlagProvider + 'static> {
     pool: PgPool,
     provider: Arc<P>,
+    resolver: Option<Arc<dyn ProviderResolver>>,
     worker: String,
 }
 
@@ -58,13 +112,20 @@ pub struct Tick {
     pub dead_lettered: usize,
 }
 
-impl<P: FlagProvider> Orchestrator<P> {
+impl<P: FlagProvider + 'static> Orchestrator<P> {
     pub fn new(pool: PgPool, provider: Arc<P>, worker: impl Into<String>) -> Self {
         Self {
             pool,
             provider,
+            resolver: None,
             worker: worker.into(),
         }
+    }
+
+    /// Prefer a project's own stored connection; fall back to the configured provider when it has none.
+    pub fn with_resolver(mut self, resolver: Arc<dyn ProviderResolver>) -> Self {
+        self.resolver = Some(resolver);
+        self
     }
 
     /// Claims a batch and handles it. Returns what happened so callers (and tests) can assert on it.
@@ -153,6 +214,13 @@ impl<P: FlagProvider> Orchestrator<P> {
         scope: OrganizationScope,
         stage: &StageToApply,
     ) -> Result<u8, ProviderError> {
+        let provider: Arc<dyn FlagProvider> = match &self.resolver {
+            Some(r) => match r.resolve(scope, stage.project_id).await? {
+                Some(p) => p,
+                None => self.provider.clone(),
+            },
+            None => self.provider.clone(),
+        };
         let project = stage.flagsmith_project_id.ok_or_else(|| {
             ProviderError::InvalidResponse(
                 "release.environment_unmapped: project has no flagsmith_project_id".into(),
@@ -166,8 +234,7 @@ impl<P: FlagProvider> Orchestrator<P> {
                         "release.feature_required: no segment mapped".into(),
                     )
                 })?;
-                let id = self
-                    .provider
+                let id = provider
                     .find_segment_id(project, name)
                     .await?
                     .ok_or(ProviderError::NotFound)?;
@@ -181,8 +248,7 @@ impl<P: FlagProvider> Orchestrator<P> {
         };
         let pct = u8::try_from(stage.percentage)
             .map_err(|_| ProviderError::InvalidResponse("percentage out of range".into()))?;
-        let out = self
-            .provider
+        let out = provider
             .set_segment_percentage(project, segment, pct)
             .await?;
         if !out.verified {

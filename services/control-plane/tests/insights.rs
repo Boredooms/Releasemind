@@ -34,6 +34,12 @@ async fn app(ai: Option<NvidiaClient>) -> axum::Router {
             verifier,
             clerk_secret: None,
             ai,
+            secrets: integrations::secrets::SecretBox::from_base64(
+                "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+                1,
+            )
+            .unwrap(),
+            flagsmith_url: "https://api.flagsmith.com".into(),
             http: reqwest::Client::new(),
         }),
         &["http://localhost:5173".to_string()],

@@ -55,6 +55,30 @@ pub fn router(state: Arc<AppState>, allowed_origins: &[String]) -> Router {
         )
         .route("/ai/usage", get(crate::insights::usage_overview))
         .route(
+            "/integrations/flagsmith",
+            get(crate::connections::flagsmith_status).post(crate::connections::connect_flagsmith),
+        )
+        .route(
+            "/integrations/flagsmith/test",
+            post(crate::connections::test_flagsmith),
+        )
+        .route(
+            "/integrations/flagsmith/inventory",
+            get(crate::connections::flagsmith_inventory),
+        )
+        .route(
+            "/integrations/{id}",
+            axum::routing::delete(crate::connections::disconnect),
+        )
+        .route(
+            "/projects/{id}/flagsmith/provision",
+            post(crate::connections::provision),
+        )
+        .route(
+            "/projects/{id}/mapping",
+            axum::routing::put(crate::connections::set_mapping),
+        )
+        .route(
             "/releases/{id}/analyze",
             post(|s, t, p, b| command(s, t, p, b, Command::Analyze, StatusCode::ACCEPTED)),
         )

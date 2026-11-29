@@ -70,12 +70,36 @@ async fn live_release_flows_from_draft_to_a_verified_flagsmith_stage() {
     .await
     .unwrap();
     let project_id: Uuid = project["id"].as_str().unwrap().parse().unwrap();
-    sqlx::query("UPDATE projects SET settings = jsonb_build_object('flagsmith_project_id', 57058) WHERE id = $1")
-        .bind(project_id)
-        .persistent(false)
-        .execute(&pool)
-        .await
-        .unwrap();
+    // Connect Flagsmith the way the API does: sealed credential in `integrations`, project settings filled in.
+    let real_token =
+        std::env::var("FLAGSMITH_ORGANIZATION_TOKEN").expect("FLAGSMITH_ORGANIZATION_TOKEN");
+    let secrets = integrations::secrets::SecretBox::from_base64(
+        &std::env::var("ENCRYPTION_KEY").expect("ENCRYPTION_KEY"),
+        1,
+    )
+    .unwrap();
+    let integration_id = Uuid::now_v7();
+    let sealed = secrets.seal(integration_id, &real_token).unwrap();
+    persistence::integrations::save_verified(
+        &pool,
+        scope,
+        &owner,
+        persistence::integrations::SaveConnection {
+            id: integration_id,
+            provider: "flagsmith",
+            project_id: Some(project_id),
+            external_project_id: Some("57058".into()),
+            external_environment: Some("Development".into()),
+            ciphertext: sealed.ciphertext,
+            nonce: sealed.nonce,
+            key_version: sealed.key_version,
+            credential_prefix: integrations::secrets::display_suffix(&real_token),
+            metadata: serde_json::json!({}),
+        },
+        chrono::Utc::now(),
+    )
+    .await
+    .unwrap();
 
     // Ladder starts at 5 so the real segment actually changes from its resting value of 1.
     let mut n = NewRelease::with_defaults(project_id, "Payment Engine V2", "production");
@@ -87,7 +111,21 @@ async fn live_release_flows_from_draft_to_a_verified_flagsmith_stage() {
     let rel = create_release(&pool, scope, &owner, n).await.unwrap();
     let id: Uuid = rel["id"].as_str().unwrap().parse().unwrap();
 
-    let orch = Orchestrator::new(pool.clone(), flagsmith.clone(), format!("live-e2e-{tag}"));
+    let decoy = Arc::new(
+        FlagsmithClient::new(FlagsmithConfig {
+            api_url: "https://api.flagsmith.com".into(),
+            organisation_key: "decoy-key-that-flagsmith-rejects".into(),
+            timeout: Duration::from_secs(20),
+        })
+        .unwrap(),
+    );
+    let resolver = Arc::new(release_orchestrator::StoredCredentials {
+        pool: pool.clone(),
+        secrets,
+        api_url: "https://api.flagsmith.com".into(),
+    });
+    let orch =
+        Orchestrator::new(pool.clone(), decoy, format!("live-e2e-{tag}")).with_resolver(resolver);
     apply_command(&pool, scope, id, Command::Analyze, &owner, None)
         .await
         .unwrap();
