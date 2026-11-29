@@ -424,3 +424,112 @@ async fn two_workers_claim_disjoint_events() {
         persistence::outbox::complete(&w.pool, e.id).await.unwrap();
     }
 }
+async fn running_release(w: &World, orch: &Orchestrator<Scripted>) -> Uuid {
+    let id = ready_release(w, orch).await;
+    apply_command(&w.pool, w.scope, id, Command::Start, &w.owner, None)
+        .await
+        .unwrap();
+    drain(orch).await;
+    id
+}
+#[tokio::test]
+async fn rollback_at_stage_one_writes_zero_verifies_and_ends_rolled_back() {
+    let _guard = serial().await;
+    let w = world(true).await;
+    let provider = Scripted::new(Mode::Ok);
+    let orch = Orchestrator::new(w.pool.clone(), provider.clone(), "t-rb1");
+    let id = running_release(&w, &orch).await;
+    apply_command(
+        &w.pool,
+        w.scope,
+        id,
+        Command::RollbackAuthorized,
+        &w.owner,
+        Some("P95 regression in the canary segment"),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        get_release(&w.pool, w.scope, id).await.unwrap()["status"],
+        "rolling_back"
+    );
+    drain(&orch).await;
+    // stage 1 has no previous verified stage: split goes to 0 % (ADR-026)
+    assert_eq!(
+        provider.writes.lock().unwrap().last().copied(),
+        Some((57058, 1_209_866, 0))
+    );
+    let r = get_release(&w.pool, w.scope, id).await.unwrap();
+    assert_eq!(
+        (r["status"].as_str(), r["current_percentage"].as_i64()),
+        (Some("rolled_back"), Some(0))
+    );
+    assert_eq!(r["stages"][0]["status"], "rolled_back");
+    let op = sqlx::query("SELECT status, desired_state FROM release_operations WHERE release_id = $1 AND operation_type = 'rollback'").bind(id).fetch_one(&w.pool).await.unwrap();
+    assert_eq!(op.get::<String, _>("status"), "applied");
+    assert_eq!(
+        op.get::<serde_json::Value, _>("desired_state")["substituted_for_disable_feature"],
+        true
+    );
+    // terminal: the project can open a new release
+    assert_eq!(count(&w.pool, "SELECT count(*) AS c FROM releases WHERE id = $1 AND completed_at IS NOT NULL OR (id = $1 AND status = 'rolled_back')", id).await, 1);
+}
+#[tokio::test]
+async fn rollback_redelivery_writes_once() {
+    let _guard = serial().await;
+    let w = world(true).await;
+    let provider = Scripted::new(Mode::Ok);
+    let orch = Orchestrator::new(w.pool.clone(), provider.clone(), "t-rb2");
+    let id = running_release(&w, &orch).await;
+    apply_command(
+        &w.pool,
+        w.scope,
+        id,
+        Command::RollbackAuthorized,
+        &w.owner,
+        Some("operator requested rollback"),
+    )
+    .await
+    .unwrap();
+    drain(&orch).await;
+    let writes = provider.writes.lock().unwrap().len();
+    sqlx::query("INSERT INTO outbox_events (id, event_type, aggregate_type, aggregate_id, organization_id, payload, correlation_id) VALUES ($1,'release.rollback.requested','release',$2,$3,$4,$5)")
+        .bind(Uuid::now_v7()).bind(id).bind(w.scope.id()).bind(json!({ "release_id": id })).bind(Uuid::now_v7()).execute(&w.pool).await.unwrap();
+    drain(&orch).await;
+    assert_eq!(
+        provider.writes.lock().unwrap().len(),
+        writes,
+        "no second rollback write"
+    );
+}
+#[tokio::test]
+async fn rollback_verification_mismatch_fails_the_release_and_opens_an_incident() {
+    let _guard = serial().await;
+    let w = world(true).await;
+    let provider = Scripted::new(Mode::Ok);
+    let orch = Orchestrator::new(w.pool.clone(), provider.clone(), "t-rb3");
+    let id = running_release(&w, &orch).await;
+    *provider.mode.lock().unwrap() = Mode::Mismatch;
+    apply_command(
+        &w.pool,
+        w.scope,
+        id,
+        Command::RollbackAuthorized,
+        &w.owner,
+        Some("operator requested rollback"),
+    )
+    .await
+    .unwrap();
+    drain(&orch).await;
+    let r = get_release(&w.pool, w.scope, id).await.unwrap();
+    assert_eq!(
+        r["status"], "failed",
+        "a rollback that cannot be verified is failed, never rolled_back"
+    );
+    assert_eq!(
+        r["current_percentage"].as_i64(),
+        Some(1),
+        "exposure stays at the last verified value"
+    );
+    assert_eq!(count(&w.pool, "SELECT count(*) AS c FROM incidents WHERE release_id = $1 AND trigger = 'verification_failure' AND trigger_check = 'rollback'", id).await, 1);
+}

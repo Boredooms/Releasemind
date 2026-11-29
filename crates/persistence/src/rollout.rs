@@ -343,3 +343,186 @@ pub async fn complete_analysis(
     tx.commit().await?;
     Ok(signals)
 }
+
+/// What a rollback must write: the previously verified stage's percentage. At stage 1 there is no
+/// previous verified stage, so the split goes to 0 % (ADR-026) and the substitution is recorded.
+#[derive(Debug, Clone)]
+pub struct RollbackTarget {
+    pub release_id: Uuid,
+    pub project_id: Uuid,
+    pub from_stage_id: Option<Uuid>,
+    pub from_percentage: Option<i16>,
+    pub target_stage_id: Option<Uuid>,
+    pub target_percentage: i16,
+    pub substituted: bool,
+    pub segment_key: Option<String>,
+    pub segment_id: Option<i64>,
+    pub flagsmith_project_id: Option<i64>,
+}
+
+pub async fn load_rollback(
+    pool: &PgPool,
+    scope: OrganizationScope,
+    release_id: Uuid,
+) -> RepoResult<Option<RollbackTarget>> {
+    let mut tx = begin(pool, scope).await?;
+    let row = crate::q(
+        "SELECT r.project_id, r.current_stage_id, cs.position AS cur_pos, cs.percentage AS cur_pct, \
+                f.segment_key, f.segment_id, nullif(p.settings->>'flagsmith_project_id','')::bigint AS fs_project, \
+                prev.id AS prev_id, prev.percentage AS prev_pct \
+         FROM releases r JOIN projects p ON p.id = r.project_id \
+         LEFT JOIN rollout_stages cs ON cs.id = r.current_stage_id \
+         LEFT JOIN LATERAL (SELECT segment_key, segment_id FROM release_flags WHERE release_id = r.id ORDER BY created_at LIMIT 1) f ON true \
+         LEFT JOIN LATERAL (SELECT id, percentage FROM rollout_stages WHERE release_id = r.id AND status = 'completed' AND position < COALESCE(cs.position, 0) ORDER BY position DESC LIMIT 1) prev ON true \
+         WHERE r.id = $1 AND r.status = 'rolling_back' AND r.deleted_at IS NULL",
+    )
+    .bind(release_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(row.map(|r| {
+        let prev_pct: Option<i16> = r.get("prev_pct");
+        RollbackTarget {
+            release_id,
+            project_id: r.get("project_id"),
+            from_stage_id: r.get("current_stage_id"),
+            from_percentage: r.get("cur_pct"),
+            target_stage_id: r.get("prev_id"),
+            target_percentage: prev_pct.unwrap_or(0),
+            substituted: prev_pct.is_none(),
+            segment_key: r.get("segment_key"),
+            segment_id: r.get("segment_id"),
+            flagsmith_project_id: r.get("fs_project"),
+        }
+    }))
+}
+
+/// The rollback write was read back equal (T10): operation recorded, current stage rolled back, verified
+/// exposure moved to what the provider reported, release `rolled_back`, linked incidents mitigated.
+pub async fn complete_rollback(
+    pool: &PgPool,
+    scope: OrganizationScope,
+    t: &RollbackTarget,
+    observed: u8,
+) -> RepoResult<()> {
+    let mut tx = begin(pool, scope).await?;
+    crate::q(
+        "INSERT INTO release_operations (id, organization_id, release_id, stage_id, operation_type, operation_key, attempt, status, desired_state, observed_state, completed_at, verified_at) \
+         VALUES ($1,$2,$3,$4,'rollback',$5,1,'applied',$6,$7,now(),now()) ON CONFLICT DO NOTHING",
+    )
+    .bind(Uuid::now_v7())
+    .bind(scope.id())
+    .bind(t.release_id)
+    .bind(t.from_stage_id)
+    .bind(format!("rollback:{}", t.release_id))
+    .bind(json!({ "percentage": t.target_percentage, "substituted_for_disable_feature": t.substituted }))
+    .bind(json!({ "percentage": observed }))
+    .execute(&mut *tx)
+    .await?;
+    if let Some(sid) = t.from_stage_id {
+        crate::q(
+            "UPDATE rollout_stages SET status = 'rolled_back', completed_at = now() WHERE id = $1",
+        )
+        .bind(sid)
+        .execute(&mut *tx)
+        .await?;
+    }
+    crate::q("UPDATE releases SET current_percentage = $2, version = version + 1 WHERE id = $1")
+        .bind(t.release_id)
+        .bind(observed as i16)
+        .execute(&mut *tx)
+        .await?;
+    apply_command_tx(
+        &mut tx,
+        scope,
+        t.release_id,
+        Command::RollbackVerified,
+        &ACTOR,
+        None,
+    )
+    .await?;
+    crate::q("UPDATE incidents SET status = 'mitigated' WHERE release_id = $1 AND status IN ('open','investigating')")
+        .bind(t.release_id)
+        .execute(&mut *tx)
+        .await?;
+    write_audit(
+        &mut tx,
+        scope.id(),
+        AuditEntry {
+            actor: &ACTOR,
+            action: "flagsmith.state.verified",
+            subject_type: "release",
+            subject_id: Some(t.release_id),
+            release_id: Some(t.release_id),
+            before: Some(json!({ "percentage": t.from_percentage })),
+            after: Some(json!({ "percentage": observed, "rollback": true, "substituted_for_disable_feature": t.substituted })),
+            correlation_id: Uuid::now_v7(),
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// The rollback write or its verification failed (T11): release `failed`, incident opened, nothing guessed.
+pub async fn fail_rollback(
+    pool: &PgPool,
+    scope: OrganizationScope,
+    t: &RollbackTarget,
+    error_code: &str,
+    message: &str,
+) -> RepoResult<()> {
+    let mut tx = begin(pool, scope).await?;
+    crate::q(
+        "INSERT INTO release_operations (id, organization_id, release_id, stage_id, operation_type, operation_key, attempt, status, desired_state, error_code, error_message, completed_at) \
+         VALUES ($1,$2,$3,$4,'rollback',$5,1,'failed',$6,$7,left($8,500),now()) ON CONFLICT DO NOTHING",
+    )
+    .bind(Uuid::now_v7())
+    .bind(scope.id())
+    .bind(t.release_id)
+    .bind(t.from_stage_id)
+    .bind(format!("rollback:{}", t.release_id))
+    .bind(json!({ "percentage": t.target_percentage }))
+    .bind(error_code)
+    .bind(message)
+    .execute(&mut *tx)
+    .await?;
+    apply_command_tx(
+        &mut tx,
+        scope,
+        t.release_id,
+        Command::RollbackFailed,
+        &ACTOR,
+        Some(error_code),
+    )
+    .await?;
+    crate::q(
+        "INSERT INTO incidents (id, organization_id, project_id, release_id, title, severity, trigger, trigger_check, summary, exposure_at_trigger) \
+         VALUES ($1,$2,$3,$4,'Rollback failed: provider state unverified','critical','verification_failure','rollback',$5,(SELECT current_percentage FROM releases WHERE id = $4)) \
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(Uuid::now_v7())
+    .bind(scope.id())
+    .bind(t.project_id)
+    .bind(t.release_id)
+    .bind(format!("{error_code}: {}", message.chars().take(300).collect::<String>()))
+    .execute(&mut *tx)
+    .await?;
+    write_audit(
+        &mut tx,
+        scope.id(),
+        AuditEntry {
+            actor: &ACTOR,
+            action: "verification.failed",
+            subject_type: "release",
+            subject_id: Some(t.release_id),
+            release_id: Some(t.release_id),
+            before: Some(json!({ "status": "rolling_back" })),
+            after: Some(json!({ "status": "failed", "error": error_code })),
+            correlation_id: Uuid::now_v7(),
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}

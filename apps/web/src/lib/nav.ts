@@ -1,6 +1,6 @@
 import {
   Activity, BookOpen, Building2, FlaskConical, FolderGit2, Gauge, GitPullRequest, History, KeyRound, Layers, Plug, ScrollText, Settings,
-  ShieldAlert, ShieldCheck, Siren, Users, Flag, Scale, type LucideIcon,
+  ShieldAlert, ShieldCheck, Siren, Users, Flag, Scale, HeartPulse, type LucideIcon,
 } from 'lucide-react'
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; permission?: string; end?: boolean }
@@ -40,6 +40,7 @@ export const NAV: NavGroup[] = [
       { to: '/app/team', label: 'Team', icon: Users, permission: 'org:read' },
       { to: '/app/settings/api-keys', label: 'API keys', icon: KeyRound, permission: 'apikey:manage' },
       { to: '/app/organizations', label: 'Organisations', icon: Building2 },
+      { to: '/app/system', label: 'System status', icon: HeartPulse },
       { to: '/app/settings', label: 'Settings', icon: Settings, end: true },
     ],
   },

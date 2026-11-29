@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Countdown } from '@/components/Countdown'
 import { toast } from 'sonner'
 import { Check, X } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
@@ -18,7 +19,7 @@ import type { Approval } from '@/lib/types'
 import { useUi } from '@/stores/ui'
 
 const MESSAGES: Record<string, string> = {
-  'approval.self_approval_forbidden': 'You requested this advance, so you cannot approve it.',
+  'approval.self_approval_forbidden': 'You requested this advance, so you cannot approve it. An owner can allow self-approval in Organisation settings.',
   'approval.expired': 'This approval has expired. A new request is needed.',
   'approval.evidence_stale': 'The pass decision is too old. Wait for a fresh window.',
   'approval.not_pending': 'This approval was already decided.',
@@ -65,30 +66,48 @@ function DecideButtons({ a }: { a: Approval }) {
   )
 }
 
+const FILTERS = ['pending', 'approved', 'rejected', 'expired', 'all'] as const
 export function Approvals() {
   const q = useApprovals()
   const can = useCanDecide()
+  const [params, setParams] = useSearchParams()
+  const filter = (FILTERS as readonly string[]).includes(params.get('status') ?? '') ? (params.get('status') as (typeof FILTERS)[number]) : 'pending'
+  const counts = Object.fromEntries(FILTERS.map((f) => [f, f === 'all' ? q.data?.length ?? 0 : q.data?.filter((a) => a.status === f).length ?? 0]))
   return (
     <>
       <PageHeader title="Approvals" eyebrow="Operate" description="Stage advances wait here. Approvals expire after their TTL and need fresh passing evidence." />
+      <div className="mb-3 flex gap-1" role="tablist" aria-label="Approval status">
+        {FILTERS.map((f) => (
+          <Button key={f} size="sm" role="tab" aria-selected={f === filter} variant={f === filter ? 'primary' : 'ghost'} onClick={() => setParams({ status: f }, { replace: true })}>
+            {f} <span className="tabular text-text-faint">{q.data ? counts[f] : ''}</span>
+          </Button>
+        ))}
+      </div>
       <Card>
-        <QueryBoundary query={q} empty={<EmptyState title="Nothing awaiting approval">Approvals are requested automatically when a stage passes its guardrails.</EmptyState>}>
-          {(items) => (
+        <QueryBoundary
+          query={q}
+          isEmpty={(d) => (filter === 'all' ? d : d.filter((a) => a.status === filter)).length === 0}
+          empty={<EmptyState title={filter === 'pending' ? 'Nothing awaiting approval' : `No ${filter} approvals`}>Approvals are requested automatically when a stage passes its guardrails.</EmptyState>}
+        >
+          {(all) => {
+            const items = filter === 'all' ? all : all.filter((a) => a.status === filter)
+            return (
             <Table>
-              <thead><tr><Th>Release</Th><Th>Advance</Th><Th>Status</Th><Th>Expires</Th>{can && <Th><span className="sr-only">Actions</span></Th>}</tr></thead>
+              <thead><tr><Th>Release</Th><Th>Advance</Th><Th>Status</Th><Th>Time left / decided</Th>{can && <Th><span className="sr-only">Actions</span></Th>}</tr></thead>
               <tbody>
                 {items.map((a) => (
                   <Tr key={a.id}>
                     <Td><Link className="font-medium hover:underline" to={`/app/approvals/${a.id}`}>{a.release_name}</Link></Td>
                     <Td className="tabular">{a.from_percentage}% → {a.to_percentage}%</Td>
                     <Td><ApprovalBadge status={a.status} /></Td>
-                    <Td className="text-text-muted">{a.status === 'pending' ? relativeTime(a.expires_at) : '—'}</Td>
+                    <Td className="text-text-muted">{a.status === 'pending' ? <Countdown requestedAt={a.requested_at} expiresAt={a.expires_at} /> : a.decided_at ? relativeTime(a.decided_at) : a.status === 'expired' ? `expired ${relativeTime(a.expires_at)}` : '—'}</Td>
                     {can && <Td className="text-right"><DecideButtons a={a} /></Td>}
                   </Tr>
                 ))}
               </tbody>
             </Table>
-          )}
+            )
+          }}
         </QueryBoundary>
       </Card>
     </>
@@ -111,7 +130,7 @@ export function ApprovalDetail() {
                 <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                   <div><dt className="label-micro">Kind</dt><dd className="mt-1">{a.kind.replace('_', ' ')}</dd></div>
                   <div><dt className="label-micro">Requested</dt><dd className="mt-1">{absoluteTime(a.requested_at)}</dd></div>
-                  <div><dt className="label-micro">Expires</dt><dd className="mt-1">{absoluteTime(a.expires_at)}</dd></div>
+                  <div><dt className="label-micro">Expires</dt><dd className="mt-1">{a.status === 'pending' ? <Countdown requestedAt={a.requested_at} expiresAt={a.expires_at} /> : absoluteTime(a.expires_at)}</dd></div>
                   <div><dt className="label-micro">Decided</dt><dd className="mt-1">{a.decided_at ? absoluteTime(a.decided_at) : '—'}</dd></div>
                 </dl>
                 {a.reason && <p className="mt-4 text-body text-text-muted">Note: {a.reason}</p>}

@@ -154,3 +154,76 @@ pub async fn find_user(pool: &PgPool, external_id: &str) -> RepoResult<Option<Us
         name: r.get("name"),
     }))
 }
+
+/// The tenant's own organisation, with the settings the UI may show. Never another tenant's.
+pub async fn get_organization(
+    pool: &PgPool,
+    scope: OrganizationScope,
+) -> RepoResult<serde_json::Value> {
+    let mut tx = begin(pool, scope).await?;
+    let r = crate::q("SELECT jsonb_build_object('id', id, 'name', name, 'slug', slug, 'plan', plan, \
+             'settings', jsonb_build_object('allow_self_approval', COALESCE((settings->>'allow_self_approval')::boolean, false)), \
+             'created_at', created_at) AS j FROM organizations WHERE id = $1 AND deleted_at IS NULL")
+        .bind(scope.id())
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(RepoError::NotFound)?;
+    tx.commit().await?;
+    Ok(r.get("j"))
+}
+
+/// Renames the organisation and/or toggles `allow_self_approval`. Owner/admin only (`org:update`), audited.
+pub async fn update_organization(
+    pool: &PgPool,
+    scope: OrganizationScope,
+    actor: &Actor,
+    name: Option<&str>,
+    allow_self_approval: Option<bool>,
+) -> RepoResult<serde_json::Value> {
+    if let Actor::User { role, .. } = actor {
+        if !role.can(domain::Permission::OrgUpdate) {
+            return Err(RepoError::Forbidden("org:update"));
+        }
+    }
+    if let Some(n) = name {
+        if !(2..=120).contains(&n.chars().count()) {
+            return Err(RepoError::Validation(
+                "validation.failed: name must be 2 to 120 characters".into(),
+            ));
+        }
+    }
+    let mut tx = begin(pool, scope).await?;
+    let before: serde_json::Value = crate::q("SELECT jsonb_build_object('name', name, 'allow_self_approval', COALESCE((settings->>'allow_self_approval')::boolean, false)) AS j FROM organizations WHERE id = $1 AND deleted_at IS NULL FOR UPDATE")
+        .bind(scope.id())
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(RepoError::NotFound)?
+        .get("j");
+    crate::q("UPDATE organizations SET name = COALESCE($2, name), \
+              settings = CASE WHEN $3::boolean IS NULL THEN settings ELSE settings || jsonb_build_object('allow_self_approval', $3::boolean) END \
+              WHERE id = $1")
+        .bind(scope.id())
+        .bind(name)
+        .bind(allow_self_approval)
+        .execute(&mut *tx)
+        .await?;
+    write_audit(
+        &mut tx,
+        scope.id(),
+        AuditEntry {
+            actor,
+            action: "organization.updated",
+            subject_type: "organization",
+            subject_id: Some(scope.id()),
+            release_id: None,
+            before: Some(before),
+            after: Some(
+                serde_json::json!({ "name": name, "allow_self_approval": allow_self_approval }),
+            ),
+            correlation_id: Uuid::now_v7(),
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    get_organization(pool, scope).await
+}

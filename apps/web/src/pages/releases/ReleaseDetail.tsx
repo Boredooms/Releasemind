@@ -16,6 +16,10 @@ import { Table, Td, Th, Tr } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
 import { absoluteTime, humanize, relativeTime } from '@/lib/format'
 import { useApprovals, useDecisions, useRelease, useReleaseCommand, useTimeline } from '@/lib/queries'
+import { useEnrich, useReleaseChanges } from '@/lib/integration-queries'
+import { Input } from '@/components/ui/input'
+import { CiBadge } from '@/pages/Integrations'
+import { Badge } from '@/components/ui/badge'
 
 const ACTIONS: Record<string, { label: string; icon: typeof Play; needsReason: boolean; variant: 'primary' | 'secondary' | 'danger'; hint: string }> = {
   analyze: { label: 'Analyze', icon: ScanSearch, needsReason: false, variant: 'secondary', hint: 'Score risk from linked changes.' },
@@ -125,7 +129,44 @@ function Timeline({ id }: { id: string }) {
   )
 }
 
-export function ReleaseDetail() {
+function Changes({ releaseId, projectId }: { releaseId: string; projectId: string }) {
+  const q = useReleaseChanges(releaseId)
+  const enrich = useEnrich()
+  const [num, setNum] = useState('')
+  const link = () =>
+    enrich.mutate({ project_id: projectId, release_id: releaseId, pull_number: Number(num) }, {
+      onSuccess: () => { toast.success(`Linked pull request #${num}`); setNum('') },
+      onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not link the pull request'),
+    })
+  return (
+    <div>
+      <div className="flex flex-wrap items-end gap-2 border-b border-border p-4">
+        <div className="w-40"><label htmlFor="pr-num" className="text-small text-text-muted">Pull request number</label><Input id="pr-num" inputMode="numeric" className="mt-1 font-mono" value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, ''))} /></div>
+        <Button disabled={!num || enrich.isPending} onClick={link}>{enrich.isPending ? 'Reading GitHub…' : 'Link from GitHub'}</Button>
+        <p className="text-small text-text-faint">Webhooks link pull requests automatically; use this to attach one opened before the release existed.</p>
+      </div>
+      <QueryBoundary query={q} isEmpty={(d) => d.items.length === 0} empty={<EmptyState title="No linked changes">Pull requests on the project repository are linked here when GitHub delivers their webhook.</EmptyState>} rows={3}>
+        {(d) => (
+          <Table>
+            <thead><tr><Th>Change</Th><Th>State</Th><Th>CI</Th><Th>Checks</Th><Th>Diff</Th><Th>Updated</Th></tr></thead>
+            <tbody>
+              {d.items.map((c) => (
+                <Tr key={c.id}>
+                  <Td>{c.pr_url ? <a className="font-medium hover:underline" href={c.pr_url} target="_blank" rel="noreferrer">#{c.pr_number} {c.title}</a> : <span className="font-medium">{c.title ?? c.commit_sha.slice(0, 7)}</span>}<p className="font-mono text-small text-text-faint">{c.commit_sha.slice(0, 7)} → {c.base_branch ?? '—'} · {c.author ?? 'unknown author'}</p></Td>
+                  <Td>{c.pr_state ? <Badge tone={c.pr_state === 'open' ? 'strong' : 'neutral'}>{c.pr_state}</Badge> : '—'}</Td>
+                  <Td><CiBadge status={c.ci_status} /></Td>
+                  <Td className="text-small text-text-muted">{c.checks?.length ? c.checks.map((k) => `${k.name}: ${k.conclusion ?? k.status}`).join(', ') : 'none reported'}</Td>
+                  <Td className="tabular text-small">{c.files_changed == null ? '—' : <>{c.files_changed} files <span className="text-success">+{c.additions ?? 0}</span> <span className="text-danger">−{c.deletions ?? 0}</span></>}</Td>
+                  <Td className="text-text-muted">{relativeTime(c.updated_at)}</Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </QueryBoundary>
+    </div>
+  )
+}export function ReleaseDetail() {
   const { releaseId = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const q = useRelease(releaseId)
@@ -144,6 +185,7 @@ export function ReleaseDetail() {
             actions={
               <>
                 <StatusBadge status={r.status} />
+                <Button asChild variant="ghost"><Link to={`/app/observatory/${r.id}`}>Telemetry</Link></Button>
                 {r.available_actions.map((a) => <ActionButton key={a} id={r.id} action={a} />)}
               </>
             }
@@ -162,6 +204,7 @@ export function ReleaseDetail() {
             <TabsList className="mb-4">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="evidence">Evidence</TabsTrigger>
+              <TabsTrigger value="changes">Changes</TabsTrigger>
               <TabsTrigger value="policy">Policy</TabsTrigger>
               <TabsTrigger value="timeline">Timeline</TabsTrigger>
             </TabsList>
@@ -183,6 +226,7 @@ export function ReleaseDetail() {
               </Card>
             </TabsContent>
             <TabsContent value="evidence"><Card><Evidence releaseId={r.id} /></Card></TabsContent>
+            <TabsContent value="changes"><Card><Changes releaseId={r.id} projectId={r.project_id} /></Card></TabsContent>
             <TabsContent value="policy">
               <Card>
                 <CardHeader><CardTitle>Policy snapshot</CardTitle><code className="font-mono text-small text-text-faint">{r.policy_snapshot_hash.slice(0, 22)}…</code></CardHeader>

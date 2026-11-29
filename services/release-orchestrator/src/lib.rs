@@ -7,7 +7,7 @@ use domain::OrganizationScope;
 use integrations::flagsmith::{FlagProvider, ProviderError};
 use persistence::error::RepoError;
 use persistence::outbox::{self, Claimed, FailOutcome};
-use persistence::rollout::{self, StageToApply};
+use persistence::rollout;
 use sqlx::PgPool;
 use std::sync::Arc;
 use std::time::Duration;
@@ -104,6 +104,15 @@ pub struct Orchestrator<P: FlagProvider + 'static> {
     worker: String,
 }
 
+/// What one provider write must achieve, for a stage apply or a rollback.
+struct Target {
+    release_id: Uuid,
+    project_id: Uuid,
+    flagsmith_project_id: Option<i64>,
+    segment_id: Option<i64>,
+    segment_key: Option<String>,
+    percentage: i16,
+}
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Tick {
     pub claimed: usize,
@@ -193,6 +202,9 @@ impl<P: FlagProvider + 'static> Orchestrator<P> {
             ("rollout.stage.authorized", Some(rid)) => {
                 self.apply_stage(scope, rid, ev.attempts).await
             }
+            ("release.rollback.requested", Some(rid)) => {
+                self.apply_rollback(scope, rid, ev.attempts).await
+            }
             _ => Ok(()),
         }
     }
@@ -208,7 +220,15 @@ impl<P: FlagProvider + 'static> Orchestrator<P> {
             return Ok(()); // already applied, paused or rolled back
         };
         let op = rollout::begin_apply(&self.pool, scope, &stage).await?;
-        match self.write_and_verify(scope, &stage).await {
+        let target = Target {
+            release_id: stage.release_id,
+            project_id: stage.project_id,
+            flagsmith_project_id: stage.flagsmith_project_id,
+            segment_id: stage.segment_id,
+            segment_key: stage.segment_key.clone(),
+            percentage: stage.percentage,
+        };
+        match self.write_and_verify(scope, &target).await {
             Ok(observed) => {
                 rollout::complete_apply(&self.pool, scope, op, &stage, observed).await?;
                 Ok(())
@@ -225,10 +245,42 @@ impl<P: FlagProvider + 'static> Orchestrator<P> {
         }
     }
 
+    /// T9 → T10/T11: writes the previously verified percentage, reads it back, then records the outcome.
+    async fn apply_rollback(
+        &self,
+        scope: OrganizationScope,
+        release_id: Uuid,
+        attempts: i16,
+    ) -> Result<(), HandlerError> {
+        let Some(rb) = rollout::load_rollback(&self.pool, scope, release_id).await? else {
+            return Ok(()); // already rolled back or failed (redelivery)
+        };
+        let target = Target {
+            release_id,
+            project_id: rb.project_id,
+            flagsmith_project_id: rb.flagsmith_project_id,
+            segment_id: rb.segment_id,
+            segment_key: rb.segment_key.clone(),
+            percentage: rb.target_percentage,
+        };
+        match self.write_and_verify(scope, &target).await {
+            Ok(observed) => {
+                rollout::complete_rollback(&self.pool, scope, &rb, observed).await?;
+                Ok(())
+            }
+            Err(e) if e.is_retryable() && (attempts as i32) < MAX_ATTEMPTS => {
+                Err(HandlerError::Transient(format!("{}: {e}", e.class())))
+            }
+            Err(e) => {
+                rollout::fail_rollback(&self.pool, scope, &rb, e.class(), &e.to_string()).await?;
+                Err(HandlerError::Permanent(format!("{}: {e}", e.class())))
+            }
+        }
+    }
     async fn write_and_verify(
         &self,
         scope: OrganizationScope,
-        stage: &StageToApply,
+        stage: &Target,
     ) -> Result<u8, ProviderError> {
         let provider: Arc<dyn FlagProvider> = match &self.resolver {
             Some(r) => match r.resolve(scope, stage.project_id).await? {

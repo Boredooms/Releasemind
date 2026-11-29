@@ -9,6 +9,10 @@ import { MATRIX, ROLES } from '@/lib/roles'
 import { useMe } from '@/lib/queries'
 import { QueryBoundary } from '@/components/QueryBoundary'
 import { useUi } from '@/stores/ui'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { ApiError } from '@/lib/api'
+import { useOrganization, useUpdateOrganization } from '@/lib/admin-queries'
 
 export function Settings() {
   const me = useMe()
@@ -28,7 +32,7 @@ export function Settings() {
                   <div><dt className="label-micro">Slug</dt><dd className="mt-1 font-mono">{o.slug}</dd></div>
                   <div><dt className="label-micro">Your role</dt><dd className="mt-1"><Badge tone="strong">{o.role.replace('_', ' ')}</Badge></dd></div>
                 </dl>
-                <p className="mt-6 text-small text-text-faint">Editing organisation settings (self-approval, TTL defaults, retention) ships with the policy API.</p>
+                <SelfApproval orgId={o.id} canEdit={o.permissions.includes('org:update')} />
               </CardBody>
             )
           }}
@@ -94,5 +98,33 @@ export function Roles() {
         </Table>
       </Card>
     </>
+  )
+}
+/** The switch the approval rule reads. Off by default; a single-owner organisation needs it to approve its own advances. */
+export function SelfApproval({ orgId, canEdit }: { orgId: string; canEdit: boolean }) {
+  const q = useOrganization(orgId)
+  const update = useUpdateOrganization(orgId)
+  const on = !!q.data?.settings.allow_self_approval
+  return (
+    <div className="mt-6 flex flex-wrap items-start justify-between gap-4 border-t border-border pt-5">
+      <div className="max-w-xl">
+        <p className="text-h3 text-text">Allow self-approval</p>
+        <p className="mt-1 text-small text-text-muted">When off, the person who requested a stage advance cannot approve it. Turn it on only when the organisation has a single approver. Every change is audited.</p>
+      </div>
+      {q.isPending ? <span className="text-small text-text-faint">Loading…</span> : q.isError ? <span className="text-small text-danger">Could not load the setting</span> : (
+        <div className="flex items-center gap-3">
+          <span data-testid="self-approval" className={on ? 'text-warning' : 'text-text-muted'}>{on ? 'On' : 'Off'}</span>
+          {canEdit && (
+            <Button
+              variant={on ? 'secondary' : 'primary'}
+              disabled={update.isPending}
+              onClick={() => update.mutate({ settings: { allow_self_approval: !on } }, { onSuccess: () => toast.success(on ? 'Self-approval turned off' : 'Self-approval turned on'), onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not update') })}
+            >
+              {on ? 'Turn off' : 'Turn on'}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

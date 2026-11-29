@@ -46,6 +46,7 @@ pub fn router(state: Arc<AppState>, allowed_origins: &[String]) -> Router {
     let v1 = Router::new()
         .route("/me", get(me))
         .route("/organizations", get(list_orgs).post(create_org))
+        .route("/organizations/{id}", get(get_org).patch(update_org))
         .route("/projects", get(list_projects).post(create_project))
         .route("/releases", get(list_releases).post(create_release))
         .route("/releases/{id}", get(get_release))
@@ -220,6 +221,46 @@ async fn create_org(
     Ok((StatusCode::CREATED, Json(json!(m))))
 }
 
+async fn get_org(State(s): S, t: Tenant, Path(id): Path<Uuid>) -> Res<Value> {
+    // The path must name the tenant the request is bound to; anything else is invisible.
+    if id != t.scope.id() {
+        return Err(ApiError::not_found());
+    }
+    Ok(Json(identity::get_organization(&s.pool, t.scope).await?))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OrgSettingsPatch {
+    allow_self_approval: Option<bool>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OrgPatch {
+    name: Option<String>,
+    settings: Option<OrgSettingsPatch>,
+}
+async fn update_org(
+    State(s): S,
+    t: Tenant,
+    Path(id): Path<Uuid>,
+    Json(b): Json<OrgPatch>,
+) -> Res<Value> {
+    if id != t.scope.id() {
+        return Err(ApiError::not_found());
+    }
+    t.require(Permission::OrgUpdate)?;
+    let allow = b.settings.and_then(|x| x.allow_self_approval);
+    Ok(Json(
+        identity::update_organization(
+            &s.pool,
+            t.scope,
+            &t.actor,
+            b.name.as_deref().map(str::trim),
+            allow,
+        )
+        .await?,
+    ))
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NewProject {

@@ -127,11 +127,11 @@ function ProvisionPanel({ projectId }: { projectId: string }) {
 }
 
 function MappingPanel({ projectId, integration }: { projectId: string; integration: IntegrationView }) {
-  const [metric, setMetric] = useState('payment.completed')
+  const [metric, setMetric] = useState('payment.failed')
   const save = useSetMapping(projectId)
   return (
     <div className="space-y-3">
-      <Field label="Business metric event" htmlFor="map-metric" hint="Events with this name count toward payment failure rate. Without it, that check stays unknown.">
+      <Field label="Business failure event" htmlFor="map-metric" hint="The event type that means a failed payment, for example payment.failed. Events sharing its prefix (payment.*) form the denominator. Without it, payment failure rate stays unknown.">
         <Input id="map-metric" className="font-mono" value={metric} onChange={(e) => setMetric(e.target.value)} />
       </Field>
       <Button

@@ -1,0 +1,11 @@
+   Compiling control-plane v0.1.0 (C:\releasemind\services\control-plane)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.87s
+     Running tests\org_settings.rs (C:\releasemind\target\debug\build\control-plane/a63b513e93101fdb\out\org_settings-a63b513e93101fdb.exe)
+
+running 3 tests
+test invalid_name_and_unknown_fields_are_rejected ... ok
+test another_tenant_cannot_read_or_change_an_organisation ... ok
+test owner_reads_and_toggles_self_approval_and_it_is_audited ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+

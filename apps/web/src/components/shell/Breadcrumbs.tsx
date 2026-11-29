@@ -5,7 +5,7 @@ import { humanize } from '@/lib/format'
 const LABELS: Record<string, string> = {
   app: 'Command Center', releases: 'Releases', flagsmith: 'Flagsmith', observatory: 'Observatory', decisions: 'Decisions',
   approvals: 'Approvals', experiments: 'Experiments', incidents: 'Incidents', autopsy: 'Autopsy', memory: 'Release memory',
-  integrations: 'Integrations', team: 'Team', roles: 'Roles', 'api-keys': 'API keys', audit: 'Audit', settings: 'Settings',
+  integrations: 'Integrations', team: 'Team', roles: 'Roles', 'api-keys': 'API keys', audit: 'Audit', settings: 'Settings', system: 'System status',
   profile: 'Profile', organizations: 'Organisations', projects: 'Projects', new: 'New', timeline: 'Timeline', features: 'Features',
   segments: 'Segments', rollout: 'Rollout', github: 'GitHub',
 }

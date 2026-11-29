@@ -64,6 +64,7 @@ test('Flagsmith: connect from the UI with live verification, test, provision wit
   await expect(page.getByText(/Live read OK/)).toBeVisible({ timeout: 45_000 })
   await page.getByRole('button', { name: 'Provision and verify' }).click()
   await expect(page.getByText(/Verified in Development/)).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByLabel('Business failure event')).toHaveValue('payment.failed')
   await page.getByRole('button', { name: 'Save mapping' }).click()
   await expect(page.getByText('Mapping saved')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('cell', { name: 'release_payment_v2' })).toBeVisible({ timeout: 30_000 })

@@ -43,7 +43,8 @@ const SegmentDetail = page(() => import('@/pages/Placeholders'), 'SegmentDetail'
 const RolloutConfig = page(() => import('@/pages/Placeholders'), 'RolloutConfig')
 const Experiments = page(() => import('@/pages/Placeholders'), 'Experiments')
 const ExperimentDetail = page(() => import('@/pages/Placeholders'), 'ExperimentDetail')
-const Autopsy = page(() => import('@/pages/Placeholders'), 'Autopsy')
+const Autopsy = page(() => import('@/pages/Autopsy'), 'Autopsy')
+const SystemStatus = page(() => import('@/pages/SystemStatus'), 'SystemStatus')
 const Memory = page(() => import('@/pages/Placeholders'), 'Memory')
 const Forbidden = page(() => import('@/pages/ErrorPages'), 'Forbidden')
 const ServerError = page(() => import('@/pages/ErrorPages'), 'ServerError')
@@ -110,6 +111,7 @@ export function App() {
           <Route path="audit" element={<Audit />} />
           <Route path="settings" element={<Settings />} />
           <Route path="settings/profile" element={<Profile />} />
+          <Route path="system" element={<SystemStatus />} />
           <Route path="*" element={<NotFound />} />
         </Route>
         <Route path="*" element={<NotFound />} />

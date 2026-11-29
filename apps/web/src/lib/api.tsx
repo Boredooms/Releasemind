@@ -21,6 +21,7 @@ export interface ApiClient {
   get<T>(path: string): Promise<T>
   post<T>(path: string, body?: unknown): Promise<T>
   put<T>(path: string, body?: unknown): Promise<T>
+  patch<T>(path: string, body?: unknown): Promise<T>
   del<T>(path: string): Promise<T>
 }
 
@@ -48,7 +49,7 @@ export function createApiClient(getToken: TokenSource, getOrg: () => string | nu
     }
     return json as T
   }
-  return { get: (p) => request('GET', p), post: (p, b) => request('POST', p, b ?? {}), put: (p, b) => request('PUT', p, b ?? {}), del: (p) => request('DELETE', p) }
+  return { get: (p) => request('GET', p), post: (p, b) => request('POST', p, b ?? {}), put: (p, b) => request('PUT', p, b ?? {}), patch: (p, b) => request('PATCH', p, b ?? {}), del: (p) => request('DELETE', p) }
 }
 
 function safeParse(t: string): unknown {

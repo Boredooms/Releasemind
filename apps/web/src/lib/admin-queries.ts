@@ -51,3 +51,22 @@ export function useRevokeApiKey(projectId: string) {
     },
   })
 }
+
+export interface OrganizationDetail { id: string; name: string; slug: string; plan: string; settings: { allow_self_approval: boolean }; created_at: string }
+export function useOrganization(orgId: string | null) {
+  const api = useApi()
+  const ready = useOrgReady()
+  return useQuery({ queryKey: ['organization', orgId], queryFn: () => api.get<OrganizationDetail>(`/organizations/${orgId}`), enabled: ready && !!orgId })
+}
+export function useUpdateOrganization(orgId: string) {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (b: { name?: string; settings?: { allow_self_approval?: boolean } }) => api.patch<OrganizationDetail>(`/organizations/${orgId}`, b),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['organization'] })
+      qc.invalidateQueries({ queryKey: ['me'] })
+      qc.invalidateQueries({ queryKey: ['audit'] })
+    },
+  })
+}
