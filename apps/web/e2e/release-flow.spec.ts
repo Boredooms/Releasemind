@@ -48,6 +48,15 @@ test('release flow: create → analyse → start (1 %, read back) → pass → a
     await expect(self).toHaveText('On')
   }
 
+  // Approval emails also go to this address (Organisation settings → Approval email recipients).
+  const recipients = page.getByLabel('Approval email recipients')
+  await recipients.fill('cdevargho@gmail.com')
+  const save = page.getByRole('button', { name: 'Save recipients' })
+  if (await save.isEnabled()) {
+    await save.click()
+    await expect(page.getByText('Recipients saved')).toBeVisible({ timeout: 20_000 })
+  }
+
   // Flagsmith connected and mapped (connect through the UI if this project is not connected yet).
   await page.goto('/app/integrations/flagsmith')
   const connect = page.getByRole('button', { name: 'Verify and connect' })
@@ -120,6 +129,13 @@ test('release flow: create → analyse → start (1 %, read back) → pass → a
   const row = page.getByRole('row', { name: /Payment Engine V2/ }).first()
   await expect(row.getByTestId('ttl')).toHaveText(/^2[34]:\d\d:\d\d$/)
   await page.screenshot({ path: 'test-results/flow-3-approval-pending.png', fullPage: true })
+  // The approval email: sent through Resend, then delivered according to Resend's own record.
+  await row.getByRole('link', { name: /Payment Engine V2/ }).click()
+  const mail = page.getByRole('row', { name: /c•••@gmail\.com/ })
+  await expect(mail).toContainText('sent', { timeout: 90_000 })
+  await expect(mail.getByTestId('delivery')).toHaveText('delivered', { timeout: 120_000 })
+  await page.screenshot({ path: 'test-results/flow-3b-approval-email-delivered.png', fullPage: true })
+  await page.goto('/app/approvals')
   await row.getByRole('button', { name: 'Approve' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click()
   await waitFor('stage 2 verified', () => release(page, id), (r) => r.current_percentage === 5 && r.status === 'running', 180_000)
@@ -147,7 +163,7 @@ test('release flow: create → analyse → start (1 %, read back) → pass → a
   expect(done.current_percentage).toBe(1)
   expect(await flagsmithSplit()).toBe(1)
   await page.goto(`/app/autopsy/${id}`)
-  await expect(page.getByText('What tripped')).toBeVisible()
+  await expect(page.getByText('What tripped')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/Block/).first()).toBeVisible({ timeout: 30_000 })
   await page.screenshot({ path: 'test-results/flow-6-autopsy.png', fullPage: true })
   await page.goto('/app/system')

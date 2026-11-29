@@ -1,0 +1,11 @@
+    Blocking waiting for file lock on build directory
+warning: unused dependency `reqwest`
+  --> crates\observability\Cargo.toml:18:1
+   |
+18 | reqwest = { workspace = true, features = ["blocking"] }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `reqwest`
+warning: `releasemind-observability` (manifest) generated 1 warning
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 22.50s
