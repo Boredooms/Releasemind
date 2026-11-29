@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { Copy, KeyRound, Plus } from 'lucide-react'
+import { KeyRound, Plus } from 'lucide-react'
+import ButtonCopy from '@/components/smoothui/button-copy'
 import { PageHeader } from '@/components/PageHeader'
 import { QueryBoundary } from '@/components/QueryBoundary'
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from '@/components/states'
@@ -71,7 +72,6 @@ export function SecretOnce({ created, onClose }: { created: CreatedApiKey; onClo
   async function copy() {
     try {
       await navigator.clipboard.writeText(created.secret)
-      toast.success('Copied')
     } catch {
       toast.error('Could not copy. Select the key and copy it manually.')
     }
@@ -83,7 +83,7 @@ export function SecretOnce({ created, onClose }: { created: CreatedApiKey; onClo
         <p className="text-small text-text-muted">This is the only time the full key is shown. ReleaseMind stores only a hash and the prefix. If you lose it, revoke it and create another.</p>
         <div className="flex items-center gap-2">
           <code data-testid="secret" className="flex-1 select-all overflow-x-auto rounded-md border border-border-strong bg-bg-base px-3 py-2 font-mono text-small text-text">{created.secret}</code>
-          <Button variant="secondary" onClick={copy}><Copy className="size-4" aria-hidden /> Copy</Button>
+          <ButtonCopy onCopy={copy} />
         </div>
         <Button variant="ghost" onClick={onClose}>I have stored it</Button>
       </CardBody>

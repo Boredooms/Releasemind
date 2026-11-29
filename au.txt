@@ -1,8 +1,0 @@
-
-Running 1 test using 1 worker
-
-[1/1] e2e\debug.spec.ts:3:1 › autopsy of the rolled-back run
-e2e\debug.spec.ts:3:1 › autopsy of the rolled-back run
-autopsy rendered in 12899 ms
-
-  1 passed (54.4s)

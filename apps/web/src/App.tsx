@@ -7,6 +7,8 @@ import { LoadingState } from '@/components/states'
 const page = <M extends object>(loader: () => Promise<M>, name: keyof M) =>
   lazy(async () => ({ default: (await loader())[name] as unknown as ComponentType }))
 
+const Landing = page(() => import('@/pages/marketing/Landing'), 'Landing')
+const FeaturesPage = page(() => import('@/pages/marketing/Features'), 'Features')
 const Login = page(() => import('@/pages/auth/AuthPages'), 'Login')
 const Register = page(() => import('@/pages/auth/AuthPages'), 'Register')
 const ForgotPassword = page(() => import('@/pages/auth/AuthPages'), 'ForgotPassword')
@@ -35,12 +37,12 @@ const Profile = page(() => import('@/pages/Settings'), 'Profile')
 const Team = page(() => import('@/pages/Settings'), 'Team')
 const Roles = page(() => import('@/pages/Settings'), 'Roles')
 const ApiKeys = page(() => import('@/pages/ApiKeys'), 'ApiKeys')
-const Flagsmith = page(() => import('@/pages/Placeholders'), 'Flagsmith')
-const Features = page(() => import('@/pages/Placeholders'), 'Features')
-const FeatureDetail = page(() => import('@/pages/Placeholders'), 'FeatureDetail')
-const Segments = page(() => import('@/pages/Placeholders'), 'Segments')
-const SegmentDetail = page(() => import('@/pages/Placeholders'), 'SegmentDetail')
-const RolloutConfig = page(() => import('@/pages/Placeholders'), 'RolloutConfig')
+const Flagsmith = page(() => import('@/pages/FlagsmithPages'), 'Flagsmith')
+const Features = page(() => import('@/pages/FlagsmithPages'), 'Features')
+const FeatureDetail = page(() => import('@/pages/FlagsmithPages'), 'FeatureDetail')
+const Segments = page(() => import('@/pages/FlagsmithPages'), 'Segments')
+const SegmentDetail = page(() => import('@/pages/FlagsmithPages'), 'SegmentDetail')
+const RolloutConfig = page(() => import('@/pages/FlagsmithPages'), 'RolloutConfig')
 const Experiments = page(() => import('@/pages/Placeholders'), 'Experiments')
 const ExperimentDetail = page(() => import('@/pages/Placeholders'), 'ExperimentDetail')
 const Autopsy = page(() => import('@/pages/Autopsy'), 'Autopsy')
@@ -62,7 +64,8 @@ export function App() {
   return (
     <Suspense fallback={<LoadingState rows={3} />}>
       <Routes>
-        <Route path="/" element={<Navigate to="/app" replace />} />
+        <Route path="/" element={<Landing />} />
+        <Route path="/features" element={<FeaturesPage />} />
         <Route path="/login/*" element={<Login />} />
         <Route path="/register/*" element={<Register />} />
         <Route path="/forgot-password/*" element={<ForgotPassword />} />

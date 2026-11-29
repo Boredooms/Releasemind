@@ -2,11 +2,11 @@ import type { HTMLAttributes } from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
-const badge = cva('inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-small font-medium tabular', {
+const badge = cva('inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-small font-medium tabular whitespace-nowrap', {
   variants: {
     tone: {
-      neutral: 'border-border-strong bg-neutral-subtle text-text-muted',
-      strong: 'border-text-faint bg-surface-raised text-text',
+      neutral: 'border-border bg-neutral-subtle text-text-muted',
+      strong: 'border-border-strong bg-surface-raised text-foreground',
       success: 'border-success/40 bg-success-subtle text-success',
       warning: 'border-warning/40 bg-warning-subtle text-warning',
       danger: 'border-danger/40 bg-danger-subtle text-danger',

@@ -44,7 +44,7 @@ test('release flow: create → analyse → start (1 %, read back) → pass → a
   const self = page.getByTestId('self-approval')
   await expect(self).toBeVisible({ timeout: 30_000 })
   if ((await self.textContent()) === 'Off') {
-    await click(page, 'Turn on')
+    await page.getByRole('switch', { name: 'Allow self-approval' }).click()
     await expect(self).toHaveText('On')
   }
 

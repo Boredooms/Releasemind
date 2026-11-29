@@ -33,3 +33,8 @@ bs.out
 gate.ps1
 
 logs/
+
+# scratch command output and local logs
+/*.txt
+*.log
+

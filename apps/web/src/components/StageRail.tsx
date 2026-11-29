@@ -1,5 +1,5 @@
 import { Check, Pause, X } from 'lucide-react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'motion/react'
 import type { Stage } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { humanize } from '@/lib/format'

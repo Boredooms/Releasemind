@@ -12,6 +12,7 @@ import { useUi } from '@/stores/ui'
 import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
+import Switch from '@/components/smoothui/switch'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
 import { useOrganization, useUpdateOrganization } from '@/lib/admin-queries'
@@ -117,15 +118,12 @@ export function SelfApproval({ orgId, canEdit }: { orgId: string; canEdit: boole
       {q.isPending ? <span className="text-small text-text-faint">Loading…</span> : q.isError ? <span className="text-small text-danger">Could not load the setting</span> : (
         <div className="flex items-center gap-3">
           <span data-testid="self-approval" className={on ? 'text-warning' : 'text-text-muted'}>{on ? 'On' : 'Off'}</span>
-          {canEdit && (
-            <Button
-              variant={on ? 'secondary' : 'primary'}
-              disabled={update.isPending}
-              onClick={() => update.mutate({ settings: { allow_self_approval: !on } }, { onSuccess: () => toast.success(on ? 'Self-approval turned off' : 'Self-approval turned on'), onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not update') })}
-            >
-              {on ? 'Turn off' : 'Turn on'}
-            </Button>
-          )}
+          <Switch
+            aria-label="Allow self-approval"
+            checked={on}
+            disabled={!canEdit || update.isPending}
+            onCheckedChange={(next: boolean) => update.mutate({ settings: { allow_self_approval: next } }, { onSuccess: () => toast.success(next ? 'Self-approval turned on' : 'Self-approval turned off'), onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not update') })}
+          />
         </div>
       )}
     </div>

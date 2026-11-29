@@ -6,10 +6,10 @@ import { ApiError } from '@/lib/api'
 
 function Frame({ icon, title, children, tone = 'text-text-faint' }: { icon: ReactNode; title: string; children?: ReactNode; tone?: string }) {
   return (
-    <div role="status" className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
-      <div className={tone}>{icon}</div>
-      <p className="text-h3 text-text">{title}</p>
-      {children && <div className="max-w-md text-body text-text-muted">{children}</div>}
+    <div role="status" className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+      <div className={`grid size-12 place-items-center rounded-2xl border border-border bg-[var(--surface)] shadow-[inset_0_1px_0_oklch(1_0_0/0.05)] [&_svg]:size-5 ${tone}`}>{icon}</div>
+      <p className="mt-1 text-h3 text-foreground">{title}</p>
+      {children && <div className="max-w-md text-body text-muted-foreground">{children}</div>}
     </div>
   )
 }

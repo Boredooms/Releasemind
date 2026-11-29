@@ -22,4 +22,6 @@ export default tseslint.config(
     },
   },
   { files: ['src/test/**', '**/*.test.*'], rules: { 'no-restricted-syntax': 'off' } },
+  // Vendored SmoothUI sources (installed by the shadcn CLI) keep their upstream code; product code is linted strictly.
+  { files: ['src/components/smoothui/**'], rules: { 'no-restricted-syntax': 'off', 'react-hooks/exhaustive-deps': 'off', '@typescript-eslint/no-unused-vars': 'off', '@typescript-eslint/no-explicit-any': 'off' } },
 )

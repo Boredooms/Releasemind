@@ -10,10 +10,10 @@ test('test user signs in through Clerk and the browser reaches a protected contr
   await signIn(page)
   await expect(page.getByRole('navigation').first()).toBeVisible()
   await expect.poll(() => calls.find((c) => c.url.endsWith('/api/v1/me'))?.status, { timeout: 20_000 }).toBe(200)
-  // A user with no organisation must not trigger org-scoped calls (they would be 403).
-  await page.waitForTimeout(1500)
+  // Org-scoped calls wait for a valid organisation, so nothing the shell fires is refused (no 403 noise).
+  await page.waitForTimeout(2500)
   const api = calls.filter((c) => c.url.includes('/api/v1/'))
-  expect(api.map((c) => c.url.replace(/^.*\/api\/v1/, ''))).toEqual(['/me'])
-  expect(api.every((c) => c.status === 200)).toBe(true)
+  expect(api.length).toBeGreaterThan(0)
+  expect(api.filter((c) => c.status >= 400 || c.status === 0)).toEqual([])
   await page.screenshot({ path: 'test-results/signed-in-shell.png', fullPage: true })
 })

@@ -8,12 +8,13 @@ export function Table({ className, ...p }: HTMLAttributes<HTMLTableElement>) {
     </div>
   )
 }
+/** Column labels are sentence case and quiet; the data carries the weight. */
 export function Th({ className, ...p }: ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th scope="col" className={cn('border-b border-border px-4 py-2 text-micro uppercase text-text-faint', className)} {...p} />
+  return <th scope="col" className={cn('h-9 border-b border-border px-5 text-small font-medium text-text-faint', className)} {...p} />
 }
 export function Td({ className, ...p }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn('border-b border-border px-4 py-2.5 align-middle', className)} {...p} />
+  return <td className={cn('border-b border-border px-5 py-3 align-middle', className)} {...p} />
 }
 export function Tr({ className, ...p }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn('transition-colors duration-fast ease-out hover:bg-surface-raised/60', className)} {...p} />
+  return <tr className={cn('transition-colors duration-150 ease-out last:[&>td]:border-b-0 hover:bg-[oklch(1_0_0/0.025)]', className)} {...p} />
 }

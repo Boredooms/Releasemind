@@ -1,3 +1,0 @@
-error: no test target named `notifications` in `maintenance-worker` package
-help: available test targets:
-    maintenance

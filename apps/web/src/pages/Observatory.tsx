@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState, UnknownState } from '@/components
 import { TelemetryChart } from '@/components/TelemetryChart'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ToggleGroupItem, ToggleGroupRoot } from '@/components/smoothui/toggle-group'
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, Td, Th, Tr } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
@@ -139,14 +140,14 @@ export function ObservatoryDetail() {
         title={r.name}
         eyebrow="Observatory"
         description="Each point is one closed telemetry window. Hatched bands are unknown windows, not zero."
-        actions={<><SyntheticControls projectId={r.project_id} releaseId={r.id} /><StatusBadge status={r.status} /></>}
+        actions={<>{['running', 'awaiting_approval'].includes(r.status) && <SyntheticControls projectId={r.project_id} releaseId={r.id} />}<StatusBadge status={r.status} /></>}
       />
       <div className="space-y-4">
         {health.isPending ? <LoadingState rows={1} /> : health.isError ? <ErrorState error={health.error} onRetry={() => health.refetch()} /> : <HealthPanel h={health.data} />}
-        <div className="flex items-center gap-2" role="group" aria-label="Time range">
-          {RANGES.map((x) => (
-            <Button key={x} size="sm" variant={x === range ? 'primary' : 'ghost'} aria-pressed={x === range} onClick={() => setRange(x)}>{x === 'stage' ? 'Current stage' : x}</Button>
-          ))}
+        <div className="flex flex-wrap items-center gap-3">
+          <ToggleGroupRoot aria-label="Time range" value={[range]} onValueChange={(v: string[]) => v[0] && setRange(v[0] as Range)}>
+            {RANGES.map((x) => <ToggleGroupItem key={x} value={x}>{x === 'stage' ? 'Current stage' : x}</ToggleGroupItem>)}
+          </ToggleGroupRoot>
           <span className="ml-auto text-small text-text-faint">Window {ws} s · thresholds frozen at release start</span>
         </div>
         {tel.isPending ? <LoadingState rows={4} /> : tel.isError ? <ErrorState error={tel.error} onRetry={() => tel.refetch()} /> : windows.length === 0 ? (

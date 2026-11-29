@@ -8,9 +8,9 @@ test('unauthenticated /app redirects to /login with a safe redirect param', asyn
 test('login renders the brand panel and the Clerk sign-in form on the dark base', async ({ page }) => {
   await page.goto('/login')
   await expect(page.getByRole('heading', { name: /Deploy with confidence/ })).toBeVisible()
-  await expect(page.getByText('Missing telemetry is unknown')).toBeVisible()
+  await expect(page.getByText('Unknown is never healthy.', { exact: false })).toBeVisible()
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-  expect(bg).toBe('rgb(11, 13, 16)') // --rm-bg-base
+  expect(['rgb(0, 0, 0)', 'oklch(0 0 0)']).toContain(bg) // --background: pure black
   await page.screenshot({ path: 'test-results/login.png', fullPage: true })
 })
 
