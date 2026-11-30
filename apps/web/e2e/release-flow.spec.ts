@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { apiGet, ensureOrg, ensureProject, flagsmithSplit, rootEnv, signIn } from './helpers'
+import { apiGet, apiSend, ensureOrg, ensureProject, flagsmithSplit, rootEnv, signIn } from './helpers'
 
 // The whole release flow through the UI, against the real control plane, orchestrator, telemetry engine,
 // hosted Supabase and the real Flagsmith project. Windows use the canonical 300 s, so this takes ~13 minutes.
@@ -34,6 +34,52 @@ async function click(page: Page, name: string | RegExp) {
   await page.getByRole('button', { name }).first().click()
 }
 
+// A deployed run (E2E_TELEMETRY_URL set) cannot use the synthetic generator: production refuses it. It sends the same
+// canonical windows (1 000 samples; healthy 0.8 % failures, P95 280 ms; regression 2.4 %, P95 620 ms) through the
+// public ingest API with a project API key, exactly as an SDK client would.
+const TELEMETRY = process.env.E2E_TELEMETRY_URL?.replace(/\/$/, '')
+function windowEvents(releaseId: string, profile: 'healthy' | 'regression') {
+  const failures = profile === 'healthy' ? 8 : 24
+  const p95 = profile === 'healthy' ? 280 : 620
+  const every = 1000 / failures
+  const now = Date.now()
+  return Array.from({ length: 1000 }, (_, i) => {
+    const failed = i % every === 0 && i / every < failures
+    return {
+      event_id: crypto.randomUUID(),
+      event_type: failed ? 'payment.failed' : 'payment.completed',
+      release_id: releaseId,
+      identity_id: `e2e_user_${i % 400}`,
+      variant: 'treatment',
+      latency_ms: i < 950 ? p95 - (i % 40) : p95 + 20 + (i % 200),
+      success: !failed,
+      occurred_at: new Date(now - (60 + (i % 120)) * 1000).toISOString(),
+      source: 'application',
+      attributes: { currency: 'USD' },
+    }
+  })
+}
+async function sendWindow(page: Page, releaseId: string, profile: 'healthy' | 'regression', apiKey: string | null) {
+  if (!TELEMETRY || !apiKey) {
+    await click(page, profile === 'healthy' ? 'Send healthy window' : 'Send regression window')
+    await expect(page.getByText(/Sent 1000 synthetic events/)).toBeVisible({ timeout: 30_000 })
+    return
+  }
+  const events = windowEvents(releaseId, profile)
+  let accepted = 0
+  for (let i = 0; i < events.length; i += 500) {
+    const r = await fetch(`${TELEMETRY}/api/v1/telemetry/batches`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ events: events.slice(i, i + 500) }),
+    })
+    const body = await r.json()
+    if (!r.ok) throw new Error(`ingest -> ${r.status} ${JSON.stringify(body).slice(0, 300)}`)
+    accepted += body.accepted ?? 0
+    if (body.accepted !== 500) console.log('ingest', JSON.stringify(body).slice(0, 400))
+  }
+  expect(accepted).toBe(1000)
+}
 test('release flow: create → analyse → start (1 %, read back) → pass → approve → 5 % (read back) → regression blocks → incident → rollback (read back)', async ({ page }) => {
   await signIn(page)
   await ensureOrg(page)
@@ -74,6 +120,14 @@ test('release flow: create → analyse → start (1 %, read back) → pass → a
   // One open release per project: roll back anything left over from an interrupted run.
   const projects = await apiGet<{ items: { id: string; name: string }[] }>(page, '/projects')
   const projectId = projects.items.find((p) => p.name === 'proj_payflow')!.id
+  if (TELEMETRY) {
+    // Revoke keys left by an interrupted deployed run before issuing this run's key.
+    const keys = await apiGet<{ items: { id: string; name: string; revoked_at: string | null }[] }>(page, `/projects/${projectId}/api-keys`)
+    for (const k of keys.items.filter((k) => k.name.startsWith('e2e release flow') && !k.revoked_at)) await apiSend(page, 'DELETE', `/projects/${projectId}/api-keys/${k.id}`)
+  }
+  const key = TELEMETRY
+    ? await apiSend<{ secret: string; key: { id: string } }>(page, 'POST', `/projects/${projectId}/api-keys`, { name: `e2e release flow ${Date.now()}` })
+    : null
   const open = (await apiGet<{ items: { id: string; project_id: string; status: string }[] }>(page, '/releases')).items.filter(
     (r) => r.project_id === projectId && !['completed', 'rolled_back', 'cancelled', 'failed'].includes(r.status),
   )
@@ -118,8 +172,7 @@ test('release flow: create → analyse → start (1 %, read back) → pass → a
   // Healthy window → pass → approval requested.
   await page.goto(`/app/observatory/${id}`)
   await waitUntilWindowAge(page, id, 185)
-  await click(page, 'Send healthy window')
-  await expect(page.getByText(/Sent 1000 synthetic events/)).toBeVisible({ timeout: 30_000 })
+  await sendWindow(page, id, 'healthy', key?.secret ?? null)
   await waitFor('approval request', () => apiGet<{ items: { release_id: string; status: string; id: string }[] }>(page, '/approvals'), (a) => a.items.some((x) => x.release_id === id && x.status === 'pending'), 240_000, 10_000)
   await page.reload()
   await expect(page.getByRole('table').getByText('Pass').first()).toBeVisible({ timeout: 30_000 })
@@ -144,8 +197,7 @@ test('release flow: create → analyse → start (1 %, read back) → pass → a
   // Regression window at 5 % → block → paused + incident.
   await page.goto(`/app/observatory/${id}`)
   await waitUntilWindowAge(page, id, 185)
-  await click(page, 'Send regression window')
-  await expect(page.getByText(/Sent 1000 synthetic events/)).toBeVisible({ timeout: 30_000 })
+  await sendWindow(page, id, 'regression', key?.secret ?? null)
   await waitFor('block pauses the release', () => release(page, id), (r) => r.status === 'paused', 240_000, 10_000)
   await page.reload()
   await expect(page.getByTestId('health')).toHaveText('critical', { timeout: 30_000 })
@@ -170,4 +222,5 @@ test('release flow: create → analyse → start (1 %, read back) → pass → a
   await expect(page.getByTestId('overall')).toBeVisible({ timeout: 30_000 })
   await page.screenshot({ path: 'test-results/flow-7-system-status.png', fullPage: true })
   console.log('stage 1 window', r1.stages[0].window_closes_at)
+  if (key) await apiSend(page, 'DELETE', `/projects/${projectId}/api-keys/${key.key.id}`)
 })

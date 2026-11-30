@@ -63,6 +63,23 @@ export async function apiGet<T = unknown>(page: Page, path: string): Promise<T> 
   }, { p: path, base: API_BASE }) as Promise<T>
 }
 
+/** Calls the control plane with a body as the signed-in browser user. */
+export async function apiSend<T = unknown>(page: Page, method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  await apiGet(page, '/me')
+  return page.evaluate(async ({ p, base, method, body }) => {
+    const w = window as unknown as { Clerk: { session: { getToken: () => Promise<string> } } }
+    const token = await w.Clerk.session.getToken()
+    const org = JSON.parse(localStorage.getItem('rm-ui') ?? '{}')?.state?.activeOrgId
+    const r = await fetch(`${base}/api/v1${p}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, 'X-Organization-Id': org, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    if (!r.ok) throw new Error(`${method} ${p} -> ${r.status}`)
+    return r.json()
+  }, { p: path, base: API_BASE, method, body }) as Promise<T>
+}
+
 /** Control-plane origin for direct API reads: E2E_API_BASE_URL for a deployed run, else the local service. */
 export const API_BASE = (process.env.E2E_API_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '')
 
