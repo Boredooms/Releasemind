@@ -72,6 +72,7 @@ async fn main() -> Result<()> {
             .await;
     });
 
+    api::spawn_peer_wake(pool.clone(), rm_config::process_env("PEER_WAKE_URLS"));
     let app = api::health_router(pool);
     api::serve(app, cfg.common.bind, "release-orchestrator").await?;
     Ok(())

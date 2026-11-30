@@ -62,6 +62,7 @@ Staging and production (values never documented here).
 | `BETTERSTACK_SOURCE_TOKEN` | all |
 | `BETTERSTACK_HEARTBEAT_ORCHESTRATOR_URL` | orchestrator |
 | `BETTERSTACK_HEARTBEAT_MAINTENANCE_URL` | maintenance |
+| `PEER_WAKE_URLS` | all four Render services: comma-separated `/health/live` URLs of the other three; unset disables peer wake-up ([ADR-029](../adr/adr-029-render-free-plan-topology.md)) |
 
 ## Telemetry engine
 

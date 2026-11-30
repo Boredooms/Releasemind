@@ -25,6 +25,7 @@ services:
     envVars:
       - fromGroup: releasemind-shared
       - { key: OTEL_SERVICE_NAME, value: control-plane }
+      - { key: PEER_WAKE_URLS, value: "https://releasemind-orchestrator.onrender.com/health/live,https://releasemind-telemetry.onrender.com/health/live,https://releasemind-maintenance.onrender.com/health/live" }
       - { key: CLERK_ISSUER, sync: false }
       - { key: CLERK_JWKS_URL, sync: false }
       - { key: CLERK_SECRET_KEY, sync: false }
@@ -53,6 +54,7 @@ services:
     envVars:
       - fromGroup: releasemind-shared
       - { key: OTEL_SERVICE_NAME, value: release-orchestrator }
+      - { key: PEER_WAKE_URLS, value: "https://releasemind-api.onrender.com/health/live,https://releasemind-telemetry.onrender.com/health/live,https://releasemind-maintenance.onrender.com/health/live" }
       - { key: FLAGSMITH_API_URL, value: https://api.flagsmith.com }
       - { key: FLAGSMITH_ORGANIZATION_TOKEN, sync: false }
       - { key: BETTERSTACK_HEARTBEAT_ORCHESTRATOR_URL, sync: false }
@@ -72,6 +74,7 @@ services:
     envVars:
       - fromGroup: releasemind-shared
       - { key: OTEL_SERVICE_NAME, value: telemetry-engine }
+      - { key: PEER_WAKE_URLS, value: "https://releasemind-api.onrender.com/health/live,https://releasemind-orchestrator.onrender.com/health/live,https://releasemind-maintenance.onrender.com/health/live" }
       - { key: TELEMETRY_IDENTITY_SALT, sync: false }
 
   - type: web
@@ -89,6 +92,7 @@ services:
     envVars:
       - fromGroup: releasemind-shared
       - { key: OTEL_SERVICE_NAME, value: maintenance-worker }
+      - { key: PEER_WAKE_URLS, value: "https://releasemind-api.onrender.com/health/live,https://releasemind-orchestrator.onrender.com/health/live,https://releasemind-telemetry.onrender.com/health/live" }
       - { key: APP_BASE_URL, sync: false }
       - { key: RESEND_API_KEY, sync: false }
       - { key: EMAIL_FROM, sync: false }

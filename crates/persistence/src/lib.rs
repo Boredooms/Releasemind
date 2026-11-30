@@ -61,6 +61,18 @@ pub fn connect_lazy(url: &str, max_connections: u32) -> Result<PgPool, DbError> 
         .connect_lazy_with(opts))
 }
 
+/// True while the backend has work that needs every service awake: an active release (running, awaiting
+/// approval or paused) or outbox rows not yet dispatched. Cross-tenant, through SECURITY DEFINER functions.
+pub async fn backend_has_work(pool: &PgPool) -> Result<bool, DbError> {
+    let busy: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM orgs_with_active_releases()) \
+         OR COALESCE((SELECT pending FROM outbox_stats()), 0) > 0",
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok(busy)
+}
+
 pub async fn ping(pool: &PgPool) -> Result<(), DbError> {
     q("SELECT 1").execute(pool).await?;
     Ok(())

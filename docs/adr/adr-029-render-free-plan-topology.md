@@ -11,7 +11,8 @@ The Render workspace is on the free plan, which offers web services only: backgr
 2. All four services are free-plan web services in `singapore`, each with health check `/health/ready`. Only `releasemind-api` (control-plane) and `releasemind-telemetry` (ingest) take product traffic; the orchestrator and maintenance worker expose health endpoints only.
 3. The GitHub webhook receiver stays the separate `releasemind-ingress` service ([ADR-025](adr-025-integration-ingress-placement.md)). The workspace's `services/integration-ingress` crate is not deployed.
 4. Deployed services set `DATABASE_URL` to the Supabase **session** pooler (port 5432). Pools are sized so the four services together hold at most 13 connections: control-plane 5, telemetry-engine 3, orchestrator 3, maintenance 2. The transaction pooler remains acceptable for local runs and tests.
-5. Migrations are not run on deploy. `migrate --check` is a read-only comparison of `_sqlx_migrations` with the embedded set; `migrate` runs only when the check reports pending migrations.
+5. Free services sleep after about 15 minutes without inbound traffic. Each service reads `PEER_WAKE_URLS` (the other three services' `/health/live`) and pings them once a minute for 15 minutes after it starts and for as long as the backend has work: an active release (running, awaiting approval or paused) or undispatched outbox rows. A user request or an SDK batch wakes one service; it wakes the rest. With no work, all four sleep, which keeps instance hours proportional to use.
+6. Migrations are not run on deploy. `migrate --check` is a read-only comparison of `_sqlx_migrations` with the embedded set; `migrate` runs only when the check reports pending migrations.
 
 ## Rationale
 - One build artefact guarantees every service runs the same commit.

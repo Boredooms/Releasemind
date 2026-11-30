@@ -675,3 +675,12 @@ async fn rejection_returns_ladder_to_pending_and_expiry_sweep_resumes_release() 
         Some(ReleaseStatus::Running)
     );
 }
+
+#[tokio::test]
+async fn backend_has_work_answers_through_the_cross_tenant_functions() {
+    let pool = pool().await;
+    // Shared database: other tests may leave active releases, so only the call itself is asserted.
+    persistence::backend_has_work(&pool)
+        .await
+        .expect("backend_has_work runs against the migrated schema");
+}

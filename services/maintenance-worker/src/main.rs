@@ -84,6 +84,7 @@ async fn main() -> Result<()> {
         });
     }
 
+    api::spawn_peer_wake(pool.clone(), rm_config::process_env("PEER_WAKE_URLS"));
     api::serve(
         api::health_router(pool),
         cfg.common.bind,
